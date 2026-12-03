@@ -1,0 +1,908 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK TC}
+\setCJKsansfont{Noto Sans CJK TC}
+\setCJKmonofont{Noto Sans CJK TC}
+\setmainfont{TeX Gyre Pagella}
+\setmonofont{DejaVu Sans Mono}[Scale=0.85]
+\usepackage{unicode-math}
+\setmathfont{Latin Modern Math}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage{minted}
+\setminted{fontsize=\small,breaklines,frame=single,framesep=2mm,tabsize=2}
+\usepackage{booktabs,tabularx,longtable}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\emergencystretch=3em
+\linespread{1.15}
+\renewcommand{\contentsname}{目錄}
+\renewcommand{\abstractname}{摘要}
+\renewcommand{\appendixname}{附錄}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\key}[1]{\fbox{\footnotesize\texttt{#1}}}
+\newenvironment{rule*}{\par\medskip\noindent\begin{minipage}{\linewidth}\hrule\smallskip\noindent\textbf{守則。}}{\smallskip\hrule\end{minipage}\par\medskip}
+
+\title{用 Lean~4 驗證物理論文的定理\\[4pt]\large 給從未用過證明助手的物理學家的逐步課程}
+\author{Chon-Fai Kam}
+\date{1.0 版，2026 年 11 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本課程教一位沒有形式數學程式背景的物理學家，如何用證明助手 Lean~4 檢查一篇論文的定理。方法是分工。AI 助手寫形式證明，Lean 核心檢查每一步，物理學家檢查每個形式陳述說的是否就是論文說的。課程從安裝軟體一路講到發表一篇已驗證的論文。講義中每個 Lean 例子都在 Lean v4.29.0 與 Mathlib v4.29.0 下編譯通過。案例研究是我們關於非線性自旋 Hannay 角論文所附的形式證明。習題放在隨講義附上的倉庫 \file{LeanCourse} 中。
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Lean 檢查甚麼，不檢查甚麼}
+\label{sec:trust}
+
+證明助手是一個程式。只有當證明的每一步都由邏輯規則和已接受的定義推出時，它才接受這個證明。Lean~4 就是這樣的程式。Mathlib 是它的數學庫，收錄幾十萬個定義和定理，從實分析到線性代數都有。
+
+Lean 接受一個定理時，保證的內容很精確。Lean 的一個小核心（稱為 kernel，核心）已檢查過：證明確實建立了寫下的那個陳述，一字不差。這個保證不涵蓋三件事。
+
+\begin{enumerate}
+\item \textbf{陳述的意思是否就是你以為的意思。}量詞放錯位置、或漏了一個假設的定理，仍然是定理，只是關於別的東西的定理。
+\item \textbf{定義是否正確。}如果你把「有界」定義錯了，Lean 會很樂意證明每個函數都有界。
+\item \textbf{假設是否成立。}帶假設的定理只和假設一樣可靠。一個不可能成立的假設會令任何結論都成立。
+\end{enumerate}
+
+這三點決定了工作怎樣分配。
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+誰 & 檢查甚麼\\
+\midrule
+AI 助手 & 寫定義和證明，提出陳述，修正 Lean 報告的錯誤。\\
+Lean 核心 & 檢查每個證明的每一步。沒有人需要讀證明。\\
+物理學家 & 讀每個定義和每個陳述，檢查它說的是否就是論文說的。執行第~\ref{sec:audit}~節的公理審計。\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rule*}
+物理學家永遠不需要看懂證明，但必須看懂每一個陳述。
+\end{rule*}
+
+所以本課程花在「讀」Lean 的時間比「寫」Lean 多。第~\ref{sec:install}~到第~\ref{sec:calculus}~節教你足夠的 Lean，讓你能讀懂陳述並跟上 AI 助手在做甚麼。第~\ref{sec:definitions}~到第~\ref{sec:paper}~節教方法。第~\ref{sec:case}~節用一篇已發表的例子示範。
+
+%=====================================================================
+\section{安裝}
+\label{sec:install}
+
+\subsection{需要甚麼}
+
+\begin{itemize}
+\item 一台 macOS、Windows 或 Linux 電腦，約 10~GB 可用磁碟空間。Mathlib 及其編譯檔約佔 7~GB。
+\item 第一次安裝時需要網路。
+\item 第一次安裝約一小時，大部分時間在下載。
+\end{itemize}
+
+\subsection{安裝編輯器和 Lean}
+
+Lean 在編輯器 Visual Studio Code（VS Code）裡使用。你打字時，編輯器會即時顯示證明的狀態。官方安裝分三步。
+
+\begin{enumerate}
+\item 從 \url{https://code.visualstudio.com/} 安裝 VS Code。
+\item 打開 VS Code。按左側欄的擴充功能圖示（四個小方塊）。搜尋 \texttt{Lean 4}，安裝發行者為 \texttt{leanprover}、名為 \textbf{Lean 4} 的擴充功能（識別碼 \texttt{leanprover.lean4}）。
+\item 擴充功能會打開一份安裝指南，照著做。它會安裝管理 Lean 版本的程式 \texttt{elan} 和建置工具 \texttt{lake}。如果指南沒有打開，用 \key{Ctrl}+\key{N}（macOS 用 \key{Cmd}+\key{N}）新增一個文字檔，按視窗右上角的 $\forall$ 符號，選 \textbf{Documentation} $\to$ \textbf{Docs: Show Setup Guide}。
+\end{enumerate}
+
+以上步驟依照官方頁面 \url{https://lean-lang.org/install/}。
+
+你也需要 \texttt{git}。macOS 上在「終端機」輸入 \texttt{git --version}，如果沒有 git，macOS 會提示安裝。Windows 從 \url{https://git-scm.com/} 安裝。Linux 安裝套件 \texttt{git}。
+
+\subsection{取得課程倉庫}
+
+打開終端機。macOS 上是「終端機」程式。Windows 上用隨 git 安裝的 Git Bash。一次輸入一行，等它完成再輸入下一行。
+
+\begin{minted}{text}
+cd ~/Documents
+git clone https://github.com/dubussygauss-lab/LeanCourse.git
+cd LeanCourse
+lake exe cache get
+\end{minted}
+
+第一行選擇課程放在哪個資料夾。第二行下載課程。第三行進入課程資料夾。第四行下載預先編譯好的 Mathlib，需時數分鐘。沒有這一步，你的電腦要自己編譯 Mathlib，需時數小時。
+
+如果你收到的是 zip 檔，先解壓縮，在解壓出來的資料夾 \file{LeanCourse} 裡打開終端機，只執行 \texttt{lake exe cache get}。
+
+\paragraph{Windows。}如果 \texttt{lake exe cache get} 出現關於 \texttt{schannel} 的錯誤，Mathlib 文件建議暫時關閉防毒軟體，然後執行 \texttt{lake exe cache get!}。驚嘆號會強制重新下載。
+
+\subsection{打開課程並測試安裝}
+
+在 VS Code 選 \textbf{File} $\to$ \textbf{Open Folder}，選擇資料夾 \file{LeanCourse} 本身，不要選它的子資料夾。打開檔案 \file{LeanCourse/Solutions/E02\_FirstTactics.lean}。
+
+第一次打開時，Lean 需要最多一分鐘載入 Mathlib。左邊界的橙色條表示 Lean 仍在工作。橙色條消失、又沒有紅線出現，安裝就成功了。
+
+在證明裡的某一行點一下。右邊會打開一個叫 \textbf{infoview}（資訊視窗）的面板，顯示證明目前的狀態。如果沒有打開，按 \key{Ctrl}+\key{Shift}+\key{Enter}（macOS 用 \key{Cmd}+\key{Shift}+\key{Enter}）。
+
+\subsection{出問題時}
+
+\begin{itemize}
+\item \textbf{打開檔案後到處是紅線。}Lean 可能找不到 Mathlib。檢查你打開的是資料夾 \file{LeanCourse} 而不是子資料夾。檢查 \texttt{lake exe cache get} 是否無錯誤地完成。
+\item \textbf{找不到指令 \texttt{lake}。}關掉終端機再開一個新的，因為安裝程式只改變新終端機的設定。macOS 或 Linux 上也可以執行 \texttt{source \textasciitilde/.profile}。
+\item \textbf{Lean 非常慢。}第一次打開匯入 Mathlib 的檔案會慢。之後只需幾秒。
+\end{itemize}
+
+%=====================================================================
+\section{初看一個 Lean 檔案}
+\label{sec:first}
+
+下面是一個完整的 Lean 檔案。
+
+\begin{minted}{lean4}
+import Mathlib
+
+-- This line is a comment. Lean ignores it.
+
+theorem two_plus_two : (2 : ℝ) + 2 = 4 := by
+  norm_num
+\end{minted}
+
+各部分如下。
+
+\begin{itemize}
+\item \texttt{import Mathlib} 載入整個數學庫。本課程每個檔案都以它開頭。
+\item \texttt{theorem} 宣告一個定理。這裡它的名字是 \texttt{two\_plus\_two}，名字由你取。
+\item 冒號之後是\textbf{陳述}：實數的 $2+2=4$。標註 \texttt{(2 : ℝ)} 表示 2 是實數。沒有它，Lean 會把 2 讀成自然數。
+\item \texttt{:= by} 開始\textbf{證明}。\texttt{by} 表示證明是一串稱為 tactic（策略）的指令。
+\item \texttt{norm\_num} 是證明數值事實的 tactic。
+\end{itemize}
+
+把游標放在 \texttt{by} 之後。infoview 顯示目標
+
+\begin{minted}{text}
+⊢ 2 + 2 = 4
+\end{minted}
+
+符號 \texttt{⊢} 讀作「要證明」。把游標放在 \texttt{norm\_num} 之後。infoview 顯示 \texttt{No goals}，表示證明完成。
+
+\paragraph{三種顏色。}紅色底線是錯誤：證明錯了或不完整，Lean 不接受這個定理。黃色底線是警告。最重要的警告是 \texttt{declaration uses `sorry'}。關鍵字 \texttt{sorry} 代表一個缺少的證明，Lean 暫時接受它，讓你可以先處理其他部分。證明裡含 \texttt{sorry} 的定理並沒有被證明。藍色底線是資訊，例如 \texttt{\#check} 的輸出。
+
+\paragraph{兩個有用的指令。}\texttt{\#check} 顯示庫中某個定理的陳述。\texttt{\#print axioms} 顯示一個定理依賴哪些公理。第~\ref{sec:audit}~節解釋為甚麼這很重要。
+
+\begin{minted}{lean4}
+#check Real.sin_sq_add_cos_sq
+-- Real.sin_sq_add_cos_sq (x : ℝ) : Real.sin x ^ 2 + Real.cos x ^ 2 = 1
+\end{minted}
+
+%=====================================================================
+\section{讀陳述}
+\label{sec:reading}
+
+這是對物理學家最重要的一節。你讀 Lean 陳述的次數會遠多於寫。
+
+\subsection{型別}
+
+Lean 中每個物件都有型別（type），型別說明它是哪一類物件。
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Lean & 讀作 & 例子\\
+\midrule
+\texttt{ℕ} & 自然數 $0,1,2,\dots$ & \texttt{(3 : ℕ)}\\
+\texttt{ℤ} & 整數 & \texttt{(-3 : ℤ)}\\
+\texttt{ℝ} & 實數 & \texttt{(0.5 : ℝ)}\\
+\texttt{ℂ} & 複數 & \texttt{Complex.I}\\
+\texttt{ℝ → ℝ} & 從 $\mathbb R$ 到 $\mathbb R$ 的函數 & \texttt{fun x => x \^{} 2}\\
+\texttt{Set ℝ} & $\mathbb R$ 的子集 & \texttt{Set.Ioo 0 1}，即區間 $(0,1)$\\
+\texttt{Prop} & 命題，真或假 & \texttt{2 < 3}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+函數寫成 \texttt{fun x => x \^{} 2}，意思是 $x\mapsto x^2$。函數作用不用括號：\texttt{f} 在 \texttt{x} 的值是 \texttt{f x}，$\sin(\omega t)$ 是 \texttt{Real.sin (ω * t)}。
+
+\subsection{邏輯}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Lean & 讀作 & 在 VS Code 輸入\\
+\midrule
+\texttt{∀ x : ℝ, P x} & 對每個實數 $x$，$P(x)$ & \texttt{\textbackslash forall}\\
+\texttt{∃ x : ℝ, P x} & 存在實數 $x$ 使 $P(x)$ & \texttt{\textbackslash exists}\\
+\texttt{P → Q} & 若 $P$ 則 $Q$ & \texttt{\textbackslash to}\\
+\texttt{P ∧ Q} & $P$ 且 $Q$ & \texttt{\textbackslash and}\\
+\texttt{P ∨ Q} & $P$ 或 $Q$ & \texttt{\textbackslash or}\\
+\texttt{¬ P} & 非 $P$ & \texttt{\textbackslash not}\\
+\texttt{P ↔ Q} & $P$ 當且僅當 $Q$ & \texttt{\textbackslash iff}\\
+\texttt{a ≠ b} & $a\neq b$ & \texttt{\textbackslash ne}\\
+\texttt{a ≤ b} & $a\le b$ & \texttt{\textbackslash le}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+按空白鍵時，VS Code 會把反斜線縮寫換成符號。附錄~\ref{app:unicode}~列出更多縮寫。看到不會打的符號，把滑鼠停在它上面，VS Code 會顯示縮寫。
+
+\subsection{定理的排版}
+
+看這個定理：
+
+\begin{minted}{lean4}
+theorem sq_pos_of_pos' (x : ℝ) (hx : 0 < x) : 0 < x ^ 2 := by
+  positivity
+\end{minted}
+
+從左到右讀。
+
+\begin{itemize}
+\item \texttt{(x : ℝ)}：設 $x$ 為實數。
+\item \texttt{(hx : 0 < x)}：假設 $0<x$。名字 \texttt{hx} 標記這個假設，讓證明可以使用它。習慣上假設的名字以 \texttt{h} 開頭。
+\item \texttt{: 0 < x \^{} 2}：則 $0<x^2$。
+\end{itemize}
+
+用話說：\emph{對每個實數 $x$，若 $x>0$ 則 $x^2>0$。}最後一個冒號之前、括號裡的都是假設或變數。最後一個冒號之後的是結論。
+
+同一個定理也可以把假設寫在冒號之後，
+
+\begin{minted}{lean4}
+theorem sq_pos_of_pos'' (x : ℝ) : 0 < x → 0 < x ^ 2 := by
+  intro hx
+  positivity
+\end{minted}
+
+兩個版本說的是同一件事。
+
+\subsection{量詞的次序}
+
+$\forall$ 和 $\exists$ 的次序會改變意思，和物理教科書一樣。比較
+
+\begin{minted}{lean4}
+-- one bound M for all x: f is bounded
+def Bounded (f : ℝ → ℝ) : Prop := ∃ M, ∀ x, |f x| ≤ M
+
+-- for each x some bound M: true for every function
+def EachPointBounded (f : ℝ → ℝ) : Prop := ∀ x, ∃ M, |f x| ≤ M
+\end{minted}
+
+第一個是有界函數的通常定義：存在一個 $M$，對所有 $x$ 都成立。第二個對任何函數都成立，因為可以取 $M=|f(x)|$。習題~7 故意放了這個錯誤。
+
+\subsection{物理學家的五個陷阱}
+
+Lean 把某些運算定義在所有輸入上，包括數學上沒有定義的輸入。於是有些結果在 Lean 裡成立、在紙上不成立，或反過來。
+
+\begin{enumerate}
+\item \textbf{自然數減法會截斷。}在 \texttt{ℕ} 中 \texttt{3 - 5 = 0}。所以 \texttt{∀ n : ℕ, n - 1 + 1 = n} 是錯的，因為 $n=0$ 時左邊是 $1$。習題~1(f) 示範這一點。
+\item \textbf{除以零得零。}在 \texttt{ℝ} 中 \texttt{x / 0 = 0}。一個關於 $x/y$ 的定理即使漏了假設 $y\neq0$，可能仍然證得出來，但它說的已不是論文說的。
+\item \textbf{不可微函數的導數是零。}\texttt{deriv f x} 對每個 \texttt{f} 都有定義。若 \texttt{f} 在 \texttt{x} 不可微，它等於 0。所以像 \texttt{deriv f x = 0} 這樣的陳述並不表示 $f$ 有臨界點。要用 \texttt{HasDerivAt f f' x}，它表示 $f$ 在 $x$ 可微且導數為 $f'$。
+\item \textbf{數字需要型別。}自然數的 \texttt{2 / 3} 是 \texttt{0}，因為 \texttt{ℕ} 中的除法向下取整。要寫 \texttt{(2 : ℝ) / 3}。
+\item \textbf{型別轉換（coercion）。}自然數出現在實數公式中時，Lean 會插入一個轉換，顯示為 \texttt{↑n} 或 \texttt{(n : ℝ)}。它無害，但能解釋你在目標中看到的一些箭頭。
+\end{enumerate}
+
+\begin{rule*}
+讀一個陳述時，把它翻譯成一句話。然後問三個問題。論文的每個假設都在嗎？有沒有論文沒有的假設？上述陷阱會不會令陳述因為錯的理由而成立？
+\end{rule*}
+
+\paragraph{習題 1。}打開 \file{LeanCourse/Exercises/E01\_Statements.lean}。對每個定理用話寫出它聲稱甚麼，判斷它是否成立。然後試用下一節的 tactic 把 \texttt{sorry} 換成證明。答案在 \file{LeanCourse/Solutions/E01\_Statements.lean}。
+
+%=====================================================================
+\section{用 tactic 寫證明}
+\label{sec:tactics}
+
+你不需要自己寫長證明。你需要認得常用的 tactic，才能跟上 AI 助手並修補小步驟。
+
+\subsection{目標顯示}
+
+證明進行中，infoview 在符號 \texttt{⊢} 之上顯示\textbf{上下文}（context），之下顯示\textbf{目標}（goal）。上下文列出你可以使用的變數和假設。例如在
+
+\begin{minted}{lean4}
+example (x y : ℝ) (h1 : x ≤ 3) (h2 : y ≤ 2 * x) : x + y ≤ 9 := by
+  linarith
+\end{minted}
+
+之內，infoview 顯示
+
+\begin{minted}{text}
+x y : ℝ
+h1 : x ≤ 3
+h2 : y ≤ 2 * x
+⊢ x + y ≤ 9
+\end{minted}
+
+\texttt{example} 的作用像沒有名字的 \texttt{theorem}，適合用來測試。
+
+\subsection{完成目標的 tactic}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Tactic & 證明\\
+\midrule
+\texttt{rfl} & 兩邊按定義相等的等式\\
+\texttt{norm\_num} & 數值事實，如 $3\cdot4-2=10$ 或 $2<3$\\
+\texttt{ring} & 交換環中的恆等式，如 $(a+b)^2=a^2+2ab+b^2$\\
+\texttt{field\_simp} & 在分母不為零的條件下清除分母\\
+\texttt{linarith} & 由假設推出的線性不等式\\
+\texttt{nlinarith} & 非線性不等式，常配合提示如 \texttt{[sq\_nonneg (a - b)]}\\
+\texttt{positivity} & 由平方、指數和正項組成的表達式的 $0<e$ 或 $0\le e$\\
+\texttt{simp} & 用一大批已知恆等式化簡\\
+\texttt{exact h} & 當 \texttt{h} 正好是目標的證明時\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+例子，全部取自習題~2：
+
+\begin{minted}{lean4}
+example (a b : ℝ) : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by
+  ring
+
+example (a b : ℝ) : 2 * a * b ≤ a ^ 2 + b ^ 2 := by
+  nlinarith [sq_nonneg (a - b)]
+
+example (x : ℝ) (hx : x ≠ 0) : x / x + 1 / x * x = 2 := by
+  field_simp
+  ring
+\end{minted}
+
+\subsection{改變目標的 tactic}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Tactic & 作用\\
+\midrule
+\texttt{intro x} & 對目標 \texttt{∀ x, P x} 或 \texttt{P → Q}，引入變數或假設\\
+\texttt{use 2} & 對目標 \texttt{∃ x, P x}，提出見證 $x=2$\\
+\texttt{constructor} & 把目標 \texttt{P ∧ Q} 拆成兩個目標\\
+\texttt{obtain ⟨x, hx⟩ := h} & 拆開假設 \texttt{h : ∃ x, P x}\\
+\texttt{rw [h]} & 用等式 \texttt{h : a = b} 改寫目標，把 $a$ 換成 $b$\\
+\texttt{have h : P := by ...} & 證明一個中間事實並加入上下文\\
+\texttt{unfold f} & 把定義過的名字換成它的定義\\
+\texttt{convert h using 1} & 把目標歸結為事實 \texttt{h}，差異的等式留作新目標\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+例子，全部取自習題~3：
+
+\begin{minted}{lean4}
+example : ∃ x : ℝ, x ^ 2 = 4 := by
+  use 2
+  norm_num
+
+example (h : ∃ x : ℝ, 0 < x ∧ x < 1) : ∃ y : ℝ, 0 < y := by
+  obtain ⟨x, hx0, _hx1⟩ := h
+  exact ⟨x, hx0⟩
+
+example : ¬ (∃ x : ℝ, x ^ 2 < 0) := by
+  intro h
+  obtain ⟨x, hx⟩ := h
+  have : 0 ≤ x ^ 2 := sq_nonneg x
+  linarith
+\end{minted}
+
+最後一個例子顯示 Lean 怎樣處理 \texttt{¬ P}。它的定義是 \texttt{P → False}。要證明它，用 \texttt{intro} 假設 \texttt{P}，然後推出矛盾。
+
+\subsection{搜尋的 tactic}
+
+三個 tactic 讓 Lean 搜尋數學庫。這是找出已知事實名字最快的方法。
+
+\begin{itemize}
+\item \texttt{exact?} 搜尋能直接完成目標的單一定理並印出。
+\item \texttt{apply?} 搜尋結論與目標吻合的定理。
+\item \texttt{simp?} 執行 \texttt{simp} 並印出它用過的事實，讓你換成更快的 \texttt{simp only [...]}。
+\end{itemize}
+
+\paragraph{習題 2 和 3。}在資料夾 \file{Exercises} 中打開 \file{E02\_FirstTactics.lean} 和 \file{E03\_Logic.lean}。把每個 \texttt{sorry} 換成證明。每寫一行都看一下 infoview。
+
+%=====================================================================
+\section{Mathlib 中的微積分，以及怎樣找定理}
+\label{sec:calculus}
+
+\subsection{導數}
+
+Mathlib 用 \texttt{HasDerivAt f f' t} 陳述導數：函數 \texttt{f} 在點 \texttt{t} 可微，導數為 \texttt{f'}。基本事實的名字描述了它的內容。
+
+\begin{minted}{lean4}
+#check Real.hasDerivAt_sin   -- HasDerivAt Real.sin (Real.cos x) x
+#check Real.hasDerivAt_cos   -- HasDerivAt Real.cos (-Real.sin x) x
+#check Real.hasDerivAt_exp   -- HasDerivAt Real.exp (Real.exp x) x
+#check hasDerivAt_id         -- HasDerivAt id 1 x
+#check hasDerivAt_pow        -- HasDerivAt (fun x => x ^ n) (↑n * x ^ (n - 1)) x
+\end{minted}
+
+規則把它們組合起來。設 \texttt{h : HasDerivAt f f' t}。則 \texttt{h.const\_mul c} 給出 $c f$ 的導數，\texttt{h.add\_const c} 給出 $f+c$ 的導數。對第二個函數 $g$ 及 \texttt{hg : HasDerivAt g g' (f t)}，\texttt{hg.comp t h} 是 $g\circ f$ 的連鎖律。
+
+$t\mapsto\cos(\omega t)$ 的導數是典型例子。
+
+\begin{minted}{lean4}
+open Real in
+example (ω t : ℝ) :
+    HasDerivAt (fun s : ℝ => cos (ω * s)) (-(ω * sin (ω * t))) t := by
+  have hin : HasDerivAt (fun s : ℝ => ω * s) ω t := by
+    simpa using (hasDerivAt_id t).const_mul ω
+  have h := (Real.hasDerivAt_cos (ω * t)).comp t hin
+  convert h using 1
+  ring
+\end{minted}
+
+證明分三步。第一行證明內函數 $s\mapsto\omega s$ 的導數是 $\omega$。第二行用連鎖律。連鎖律給出的導數形式是 $-\sin(\omega t)\cdot\omega$。最後兩行說明它等於 $-(\omega\sin(\omega t))$。「庫中事實，接 \texttt{convert ... using 1} 和 \texttt{ring}」這個模式，幾乎出現在每個導數計算中。
+
+值 \texttt{deriv f t} 可由 \texttt{HasDerivAt} 經 \texttt{h.deriv} 得到。
+
+\subsection{你會遇到的其他記號}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Lean & 意思\\
+\midrule
+\texttt{deriv f x} & 導數 $f'(x)$，在 $f$ 不可微處等於 0\\
+\texttt{iteratedDeriv k f x} & 第 $k$ 階導數 $f^{(k)}(x)$\\
+\texttt{∫ x in a..b, f x} & 積分 $\int_a^b f(x)\,dx$\\
+\texttt{Real.log}、\texttt{Real.sqrt}、\texttt{Real.pi} & $\ln$、$\sqrt{\phantom{x}}$、$\pi$\\
+\texttt{Set.Ioo a b}、\texttt{Set.Icc a b} & 區間 $(a,b)$ 和 $[a,b]$\\
+\texttt{∑ k ∈ Finset.range (n + 1), a k} & $\sum_{k=0}^{n}a_k$\\
+\texttt{ℝ[X]}、\texttt{p.eval x} & 實係數多項式，以及值 $p(x)$\\
+\texttt{AnalyticOnNhd ℝ f s} & $f$ 在 $s$ 的每一點實解析\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{找定理}
+
+\begin{enumerate}
+\item \textbf{猜名字。}Mathlib 的名字描述陳述：\texttt{Real.sin\_sq\_add\_cos\_sq} 就是 $\sin^2x+\cos^2x=1$。在 \texttt{\#check} 後打一個猜測，讓 VS Code 自動補全。
+\item \textbf{問 Lean。}把陳述寫成目標，試 \texttt{exact?}。
+\item \textbf{搜尋引擎。}Loogle（\url{https://loogle.lean-lang.org}）按模式搜尋，例如 \texttt{Real.sin \_ \^{} 2 + Real.cos \_ \^{} 2}。LeanSearch（\url{https://leansearch.net}）接受英文描述。
+\item \textbf{文件}在 \url{https://leanprover-community.github.io/mathlib4_docs/}，列出所有定義和定理。
+\item \textbf{問 AI 助手}，然後用 \texttt{\#check} 核對答案。助手有時會編造不存在的名字，Lean 會報告它們是未知識別符（unknown identifier）。
+\end{enumerate}
+
+\paragraph{習題 4。}打開 \file{E04\_Calculus.lean}。它要求振子 $x(t)=A\cos(\omega t)$ 的速度。
+
+%=====================================================================
+\section{寫出可以信任的定義}
+\label{sec:definitions}
+
+論文的定理建立在它的定義上。錯的定義會給出錯的定理的正確證明。這是最常見的失誤，而 Lean 偵測不到。
+
+\subsection{一個定義}
+
+下面定義「$f$ 在整個 $\mathbb R$ 上解方程 $f'=cf$」。
+
+\begin{minted}{lean4}
+def SolvesFirstOrder (c : ℝ) (f : ℝ → ℝ) : Prop :=
+  ∀ t : ℝ, HasDerivAt f (c * f t) t
+\end{minted}
+
+型別 \texttt{Prop} 表示 \texttt{SolvesFirstOrder c f} 是一個命題，對每個 \texttt{c} 和 \texttt{f} 或真或假。
+
+\subsection{三個合理性檢查}
+
+使用一個定義之前，先證明關於它的三個小事實。
+
+\begin{enumerate}
+\item \textbf{平凡例子滿足它。}零函數解這類方程的每一個。
+\item \textbf{預期的例子滿足它。}函數 $e^{ct}$ 解 $f'=cf$。
+\item \textbf{某個東西不滿足它。}常數函數 1 不解 $f'=f$。這個檢查最重要。它說明定義不是對所有東西都成立，而第~\ref{sec:reading}~節的 \texttt{EachPointBounded} 正是錯在這裡。
+\end{enumerate}
+
+\begin{minted}{lean4}
+theorem not_solves : ¬ SolvesFirstOrder 1 (fun _ => 1) := by
+  intro h
+  have h0 := (h 0).deriv
+  have hc : deriv (fun _ : ℝ => (1 : ℝ)) 0 = 0 := by simp
+  rw [hc] at h0
+  norm_num at h0
+\end{minted}
+
+\begin{rule*}
+論文定理用到的每個定義，至少要有一個正面和一個反面的合理性檢查。
+\end{rule*}
+
+\paragraph{習題 5。}打開 \file{E05\_Definitions.lean}，證明三個檢查。
+
+%=====================================================================
+\section{假設、公理與公理審計}
+\label{sec:audit}
+
+\subsection{甚麼是公理}
+
+公理是不經證明而接受的陳述。Lean 為整個古典數學只用三條公理。
+
+\begin{itemize}
+\item \texttt{propext}：互相蘊含的兩個命題相等。
+\item \texttt{Classical.choice}：由一個物件的存在可以選出一個。排中律由它推出。
+\item \texttt{Quot.sound}：關於商的一條技術性公理。
+\end{itemize}
+
+Mathlib 中每個關於實數的定理都用到這三條中的一些。它們是標準的，安全的。
+
+任何人都可以用關鍵字 \texttt{axiom} 加入一條公理。一條錯的公理會令每個陳述都可證。指令 \texttt{\#print axioms} 列出一個定理經由它用到的所有定理所依賴的全部公理。
+
+\subsection{數學庫缺少某個事實時}
+
+論文常用到 Mathlib 沒有收錄的古典事實。我們的論文需要第一類完全橢圓積分 $K(m)$ 在 $m=1$ 附近的展開，而 Mathlib 沒有橢圓積分的理論。引入這樣的事實有兩種方式。
+
+\paragraph{正確方式：具名假設。}把事實寫成型別為 \texttt{Prop} 的定義，作為定理的參數。
+
+\begin{minted}{lean4}
+def SineBound : Prop := ∀ x : ℝ, Real.sin x ≤ 1
+
+theorem cube_le_one (h : SineBound) (x : ℝ) : Real.sin x ^ 3 ≤ 1 := by
+  have h1 : Real.sin x ≤ 1 := h x
+  have h2 : -1 ≤ Real.sin x := Real.neg_one_le_sin x
+  nlinarith [sq_nonneg (Real.sin x), h1, h2]
+\end{minted}
+
+現在陳述讀作「若 \texttt{SineBound} 成立，則 $\sin^3x\le1$」。每個讀者都看得到這個條件。這個定理是有條件的，也是誠實的。
+
+\paragraph{錯誤方式：公理。}用 \texttt{axiom} 宣告同一事實，定理看起來就像無條件的。額外的假設藏在證明裡，只有 \texttt{\#print axioms} 會把它揭露出來。
+
+\begin{minted}{lean4}
+axiom sineBound_ax : ∀ x : ℝ, Real.sin x ≤ 1
+
+theorem cube_le_one_bad (x : ℝ) : Real.sin x ^ 3 ≤ 1 := by
+  have h1 : Real.sin x ≤ 1 := sineBound_ax x
+  have h2 : -1 ≤ Real.sin x := Real.neg_one_le_sin x
+  nlinarith [sq_nonneg (Real.sin x), h1, h2]
+
+#print axioms cube_le_one_bad
+-- 'cube_le_one_bad' depends on axioms:
+--   [propext, sineBound_ax, Classical.choice, Quot.sound]
+\end{minted}
+
+\begin{rule*}
+驗證中永遠不用 \texttt{axiom}。缺少的事實以具名假設引入，論文把它們寫明為假設。
+\end{rule*}
+
+\subsection{公理審計}
+
+審計是一個檔案，慣例上叫 \file{Verify.lean}。它匯入整個專案，並對論文引用的每個定理執行 \texttt{\#print axioms}。乾淨的結果是
+
+\begin{minted}{text}
+'energy_const' depends on axioms: [propext, Classical.choice, Quot.sound]
+\end{minted}
+
+清單中出現任何其他名字都是警訊。名字 \texttt{sorryAx} 表示證明鏈中某處仍有 \texttt{sorry}。你不認得的名字是被加入的公理。
+
+\subsection{審計看不到的東西}
+
+審計檢查證明，不檢查意思。習題~7 有四個都能編譯的定理。
+
+\begin{enumerate}
+\item 一個含 \texttt{sorry} 的證明。審計顯示 \texttt{sorryAx}。
+\item 一個由錯誤公理 \texttt{bogus : (1:ℝ) = 2} 推出的證明。審計顯示 \texttt{bogus}。
+\item 一個帶假設 \texttt{x \^{} 2 < 0} 的定理。沒有實數滿足它，所以這個定理對任何 $x$ 都沒有證明 $x=42$。審計是乾淨的。
+\item 一個關於錯誤定義 \texttt{WronglyBounded} 的定理。審計是乾淨的。
+\end{enumerate}
+
+後兩個只有讀陳述的人才能抓到。對假設有一個簡單測試：證明假設至少在一個情況下成立。我們論文的假設是一條已發表的公式（DLMF 19.12.1）。若假設是 Lean 能證明的，就證明它，像習題~6 中的 \texttt{sineBound\_holds}。
+
+另外幾種寫法也值得向助手追問。tactic \texttt{native\_decide} 信任編譯器，會加入公理 \texttt{Lean.ofReduceBool}。關鍵字 \texttt{implemented\_by} 和 \texttt{unsafe} 繞過部分檢查。任何改變 Lean 檢查證明方式的 \texttt{set\_option} 都需要理由。
+
+\paragraph{習題 6 和 7。}打開 \file{E06\_Hypotheses.lean} 和 \file{E07\_RedFlags.lean}。習題~7 先執行四行 \texttt{\#print axioms}，再找出每個定理的問題。
+
+%=====================================================================
+\section{與 AI 助手合作}
+\label{sec:ai}
+
+\subsection{分工}
+
+手寫形式證明連專家都很慢。AI 助手寫得快，但會犯錯。Lean 找出證明中的錯誤，你找出陳述中的錯誤。助手也可以用話解釋一個陳述，但它的解釋不算檢查。你要自己把陳述和論文對照。
+
+\subsection{工作次序}
+
+\begin{enumerate}
+\item \textbf{把論文的陳述交給助手}，連同全部假設、用到的定義和公式編號。
+\item \textbf{先要定義和陳述，不要證明。}這階段證明可以是 \texttt{sorry}。
+\item \textbf{審查陳述}，用第~\ref{sec:reading}~節的守則。請助手把陳述翻回英文，逐字和論文比較。
+\item \textbf{要求第~\ref{sec:definitions}~節的合理性檢查。}
+\item \textbf{然後才要求證明。}告訴助手陳述已經凍結。
+\item \textbf{自己執行建置和審計。}不要接受「它編譯通過了」的報告，要看輸出。
+\end{enumerate}
+
+\subsection{提示範例}
+
+下面三個提示保留英文，因為助手對英文的數學用語最可靠。第一個要求只寫定義和陳述。第二個凍結陳述並要求證明。第三個修正錯誤。
+
+\begin{minted}{text}
+Here is Theorem 2 of our paper with its hypotheses and Eq. (S3), which
+defines D-finite functions. Write a Lean 4 definition of D-finite that
+matches Eq. (S3) exactly, and the statement of Theorem 2, with sorry as
+the proof. Do not prove anything yet. After the code, translate the
+statement back into one English sentence.
+\end{minted}
+
+\begin{minted}{text}
+The statement of not_dfinite_S2 is now frozen. Do not change it. Prove it.
+Use no axiom and no sorry. When you are done, give me the output of
+lake build and of lake env lean Verify.lean.
+\end{minted}
+
+\begin{minted}{text}
+Lean reports this error at line 52:  <paste the error>.
+Fix the proof without changing the statement.
+\end{minted}
+
+\subsection{要留意甚麼}
+
+\begin{itemize}
+\item \textbf{證明過程中陳述被改了。}助手有時會削弱陳述來令它可證，例如加一個假設，或把 $<$ 換成 $\le$。把最終陳述和凍結的陳述比較。git 這類版本控制系統會顯示每一處改動。
+\item \textbf{新公理或 \texttt{sorry}。}審計會抓到。
+\item \textbf{編造的庫名字。}Lean 報告為未知。請助手用 \texttt{exact?} 或 \texttt{\#check} 找出正確名字。
+\item \textbf{太強的假設。}不可能成立的假設令定理變成空話。用一個例子測試每個假設。
+\end{itemize}
+
+%=====================================================================
+\section{從論文到已驗證的定理}
+\label{sec:paper}
+
+完整的方法分八步。
+
+\begin{enumerate}
+\item \textbf{決定範圍。}列出論文的結果，標明每個能否形式化。有現成庫支援的純數學能形式化。需要 Mathlib 缺少的理論的物理不能，數值結果也不能。把清單寫下來，它會進入 README 和論文。
+\item \textbf{寫定義}，令每個定義對應論文中一條有編號的公式。把公式編號寫在註解裡。
+\item \textbf{寫陳述}，證明用 \texttt{sorry}，並審查陳述（第~\ref{sec:reading}~節）。
+\item \textbf{以具名假設引入缺少的事實}（第~\ref{sec:audit}~節）。每個假設註明出處，例如一條 DLMF 公式。
+\item \textbf{讓助手證明陳述。}形式證明可以走和印刷證明不同的路線。這是容許的，README 應說明兩者在哪裡不同。
+\item \textbf{執行審計。}只可以出現三條標準公理。
+\item \textbf{固定版本。}檔案 \file{lean-toolchain} 和 \file{lake-manifest.json} 固定 Lean 和 Mathlib 的版本。沒有它們，專案可能幾個月內就編譯不了，因為 Mathlib 經常改名字。
+\item \textbf{發表。}寫一份 README，附從論文到 Lean 的對照表。把專案放上 GitHub 並開啟自動檢查，再存檔到 Zenodo。在論文中寫明範圍（第~\ref{sec:publish}~節）。
+\end{enumerate}
+
+\paragraph{習題 8。}綜合習題 \file{E08\_Capstone.lean} 是一篇這種形式的小論文。它聲稱諧振子 $x(t)=A\cos(\omega t)$ 的能量 $\tfrac12(\dot x^2+\omega^2x^2)$ 恆等於 $\tfrac12\omega^2A^2$，作用量 $E/\omega=\tfrac12\omega A^2$。讀定義，檢查陳述是否說的就是這些，證明它們，然後執行審計。陳述如下。
+
+\begin{minted}{lean4}
+noncomputable def pos (A ω : ℝ) (t : ℝ) : ℝ := A * Real.cos (ω * t)
+noncomputable def vel (A ω : ℝ) (t : ℝ) : ℝ := deriv (pos A ω) t
+noncomputable def energy (A ω : ℝ) (t : ℝ) : ℝ :=
+  (vel A ω t ^ 2 + ω ^ 2 * pos A ω t ^ 2) / 2
+
+theorem energy_const (A ω t : ℝ) : energy A ω t = ω ^ 2 * A ^ 2 / 2 := by
+  sorry
+
+theorem action_eq (A ω t : ℝ) (hω : 0 < ω) :
+    energy A ω t / ω = ω * A ^ 2 / 2 := by
+  sorry
+\end{minted}
+
+\texttt{noncomputable} 告訴 Lean 這些函數是數學上定義的，不需要電腦去計算數值。注意 \texttt{vel} 用了 \texttt{deriv}。第~\ref{sec:reading}~節的陷阱~3 說，函數不可微時 \texttt{deriv} 是 0。所以證明先建立 \texttt{HasDerivAt}，說明振子可微，然後才計算 \texttt{deriv}。
+
+%=====================================================================
+\section{以 Hannay 角論文為案例}
+\label{sec:case}
+
+論文〈The Hannay angle of a nonlinear spin diverges at the excited-state quantum phase transition〉（C.-F. Kam 與 E.-J. Kuo，2026）有兩個定理。定理~2 說：在分界線處週期對數發散時，能量不是作用量的 D-finite 函數。定理~1 把它應用到廣義陀螺。形式證明在 \url{https://github.com/dubussygauss-lab/HannayLean}，存檔於 \url{https://doi.org/10.5281/zenodo.24641073}。本節展示第~\ref{sec:paper}~節每一步在那裡的樣子。
+
+\subsection{範圍（第 1 步）}
+
+專案形式化了 D-finite 函數的定義和完整的定理~2，也在一個假設下形式化了定理~1 的第一個陳述，以及 Hannay 角背後的精確恆等式。Hannay 角本身沒有形式化，因為 Mathlib 沒有作用量--角變數的理論。分界線處的發散律和所有數值結果也沒有形式化。README 列出所有沒有形式化的部分。
+
+\subsection{對應一條公式的定義（第 2 步）}
+
+補充材料的式~(S3) 定義集合 $J$ 上的 D-finite 函數：函數 $\varphi$，存在多項式 $p_0,\dots,p_n$，$p_n\neq0$，使得對所有 $x\in J$ 有 $\sum_{k=0}^n p_k(x)\varphi^{(k)}(x)=0$。Lean 定義是
+
+\begin{minted}{lean4}
+def DFiniteOn (φ : ℝ → ℝ) (J : Set ℝ) : Prop :=
+  ∃ (n : ℕ) (p : ℕ → ℝ[X]), p n ≠ 0 ∧
+    ∀ x ∈ J, ∑ k ∈ Finset.range (n + 1), (p k).eval x * iteratedDeriv k φ x = 0
+\end{minted}
+
+用第~\ref{sec:reading}~節的表格讀它：存在階數 $n$ 和多項式序列 $p$，$p_n\neq0$，使得對 $J$ 中每個 $x$，和 $\sum_{k=0}^{n}p_k(x)\,\varphi^{(k)}(x)$ 為零。印出來的式~(S3) 容許複係數。上面的定義是實係數，所以還不是逐字的式~(S3)。專案因此加了第二個定義 \texttt{DFiniteOnC}，把 \texttt{ℝ[X]} 換成 \texttt{ℂ[X]}。一個引理說明：實函數的複係數方程給出實係數方程，而定理把兩者都排除。論文與程式碼之間這種不吻合，正是物理學家在第~3~步必須抓到的。
+
+\subsection{以假設引入缺少的事實（第 4 步）}
+
+Mathlib 沒有定義橢圓積分。專案用積分定義 $K(m)$，並把它在 $m=1$ 附近的古典展開寫成一個假設。
+
+\begin{minted}{lean4}
+noncomputable def ellK (m : ℝ) : ℝ :=
+  ∫ θ in (0 : ℝ)..(π / 2), (1 - m * Real.sin θ ^ 2) ^ (-(1 / 2 : ℝ))
+
+def DLMF_19_12_1 : Prop :=
+  ∃ F H : ℝ → ℝ, AnalyticOnNhd ℝ F (Ioo (-1) 1) ∧ AnalyticOnNhd ℝ H (Ioo (-1) 1) ∧
+    F 0 = 1 ∧
+    ∀ t ∈ Ioo (0 : ℝ) 1, ellK (1 - t) = 1 / 2 * Real.log (1 / t) * F t + H t
+\end{minted}
+
+用話說：存在在 $(-1,1)$ 上解析的函數 $F$ 和 $H$，$F(0)=1$，使得對 $0<t<1$ 有 $K(1-t)=\tfrac12\ln(1/t)F(t)+H(t)$。這是 NIST 數學函數數位圖書館（DLMF）的公式 19.12.1。定理~1 把它當作參數。
+
+\begin{minted}{lean4}
+theorem theorem1_conditional (hK : DLMF_19_12_1) (a b : ℝ) (hb : 0 < b) (hab : b < a) :
+    ∃ Is : ℝ, 0 < Is ∧ StrictMonoOn (topI (a / b)) (Ioo 0 1) ∧
+      topI (a / b) '' Ioo 0 1 = Ioo 0 Is ∧
+      ∀ E : ℝ → ℝ, (∀ y ∈ Ioo 0 1, E (topI (a / b) y) = b / 2 * y) →
+        ∀ J : Set ℝ, IsOpen J → J.Nonempty → J ⊆ Ioo 0 Is →
+          ¬ DFiniteOn E J ∧ ¬ DFiniteOnC E J
+\end{minted}
+
+把它當作閱讀練習。第一行假設 DLMF 公式和 $0<b<a$。結論有四部分。存在正數 $I_s$，即分界線的作用量。作用量 \texttt{topI} 在 $(0,1)$ 上遞增，把 $(0,1)$ 映滿到 $(0,I_s)$。設 $E$ 是任何在標記為 $y$ 的軌道的作用量上給出能量 $by/2$ 的函數。則在 $(0,I_s)$ 內任何非空開集 $J$ 上，$E$ 都不是 D-finite，無論用實係數還是複係數。這就是定理~1 的第一個陳述。論文說「第一個陳述」，因為定理~1 還有關於 Hannay 角的第二個陳述，它沒有形式化。
+
+\subsection{不同的證明路線（第 5 步）}
+
+印刷證明靠解析延拓，把結果從分界線附近推廣到所有作用量。這需要 $K$ 的解析性，而 Mathlib 提供不了。形式證明在整個範圍上直接應用定理~2，避開了延拓。README 記錄了這個差別。
+
+\subsection{審計（第 6 步）}
+
+檔案 \file{Verify.lean} 對論文引用的全部 28 個定理執行 \texttt{\#print axioms}。每一行只報告 \texttt{propext}、\texttt{Classical.choice} 和 \texttt{Quot.sound}。假設 \texttt{DLMF\_19\_12\_1} 不是公理，所以審計沒有列出它。每個讀者都在定理 \texttt{theorem1\_conditional} 的陳述中看得到它。
+
+\subsection{論文怎樣寫（第 8 步）}
+
+正文說明哪個陳述被形式化、在甚麼假設下。補充材料列出沒有形式化的部分。致謝描述 AI 助手的使用，並說明 Lean 核心獨立於助手檢查證明。資料可用性聲明給出 GitHub 地址和 Zenodo DOI。
+
+%=====================================================================
+\section{發表一個已驗證的專案}
+\label{sec:publish}
+
+\subsection{專案的檔案}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+檔案 & 用途\\
+\midrule
+\file{lean-toolchain} & Lean 版本，例如 \texttt{leanprover/lean4:v4.29.0}\\
+\file{lakefile.toml} & 專案名稱和依賴的 Mathlib 版本\\
+\file{lake-manifest.json} & 所有依賴的確切版本，由 \texttt{lake} 寫入\\
+\file{ProjectName.lean} 和資料夾 \file{ProjectName/} & Lean 檔案\\
+\file{Verify.lean} & 公理審計\\
+\file{README.md} & 論文到 Lean 的對照表、假設、沒有形式化的部分、建置方法\\
+\file{LICENSE} & 例如 Apache 2.0，即 Mathlib 的授權\\
+\file{CITATION.cff} & 怎樣引用這個專案\\
+\file{.github/workflows/lean.yml} & GitHub 上的自動建置和審計\\
+\file{.gitignore} & 把建置資料夾 \file{.lake} 排除在倉庫之外\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+課程倉庫有同樣的結構，可以當作範本。
+
+\subsection{GitHub 上的自動檢查}
+
+下面的 workflow 檔案在每次改動後於 GitHub 伺服器上建置專案。審計若發現 \texttt{sorry} 或三條標準公理以外的任何公理，建置就失敗。
+
+\begin{minted}{yaml}
+name: Lean build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+      - name: Check axioms
+        run: |
+          lake env lean Verify.lean | tee axioms.log
+          if grep -q sorryAx axioms.log; then echo "sorry found"; exit 1; fi
+          if grep -o 'depends on axioms: \[[^]]*\]' axioms.log \
+            | sed 's/.*\[//; s/\]//' | tr ',' '\n' | sed 's/^ *//' \
+            | grep -v -x -e propext -e Classical.choice -e Quot.sound | grep .
+          then echo "non-standard axiom found"; exit 1; fi
+\end{minted}
+
+步驟 \texttt{Check axioms} 執行審計並保存輸出。第一個 \texttt{if} 在出現 \texttt{sorryAx} 時停止建置。第二個收集輸出中所有公理名字，任何名字不屬於三條標準公理時停止建置。一個定理可以用少於三條。例如課程的審計報告 \texttt{e1b} 完全不依賴任何公理。
+
+\subsection{上傳}
+
+\begin{enumerate}
+\item 在 GitHub 建立一個空的公開倉庫。不要讓 GitHub 加 README、授權或 \file{.gitignore}，因為專案已經有了。
+\item 上傳檔案。名字以點開頭的檔案，例如 \file{.gitignore} 和資料夾 \file{.github}，在 macOS Finder 中是隱藏的，拖放上傳時很容易漏掉。到 GitHub 上檢查它們有沒有上傳成功，沒有的話用 \textbf{Add file} 按鈕建立。
+\item 查看 GitHub 上的 \textbf{Actions} 分頁。綠色勾號表示建置和審計都通過了。
+\item 把專案存檔到 Zenodo（\url{https://zenodo.org}）。Zenodo 可以在發佈前預留 DOI，所以 DOI 可以在記錄公開之前就寫進論文和 README。
+\end{enumerate}
+
+\subsection{論文中要寫甚麼}
+
+\begin{itemize}
+\item 正文中，每個形式化的結果用一句話說明形式化了甚麼、在甚麼假設下。
+\item 補充材料或 README 中，列出沒有形式化的部分。
+\item 致謝中，寫明 AI 工具及其版本和它做了甚麼。再加一句：Lean 核心獨立於該工具檢查證明。IOP Publishing 的期刊要求這樣的聲明。
+\item 資料可用性聲明中，給出倉庫和 DOI。
+\end{itemize}
+
+%=====================================================================
+\section{學習計劃}
+\label{sec:plan}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+課節 & 內容\\
+\midrule
+1（2 小時） & 安裝、第~\ref{sec:first}~節、習題~1（不做證明）\\
+2（2 小時） & 第~\ref{sec:reading}~和~\ref{sec:tactics}~節，習題~1 至~3\\
+3（2 小時） & 第~\ref{sec:calculus}~節，習題~4\\
+4（2 小時） & 第~\ref{sec:definitions}~和~\ref{sec:audit}~節，習題~5 至~7\\
+5（3 小時） & 第~\ref{sec:ai}~和~\ref{sec:paper}~節，與 AI 助手一起做習題~8\\
+6（2 小時） & 第~\ref{sec:case}~節：讀 HannayLean 專案的陳述，和論文比較\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+完成課程後，下一步是你自己論文中的一個陳述。從一個短的、純數學的引理開始。
+
+Mathlib 的標準入門是 J.~Avigad 和 P.~Massot 的 \emph{Mathematics in Lean}，網址\\ \url{https://leanprover-community.github.io/mathematics_in_lean/}。Lean 社群在 Zulip 聊天室（\url{https://leanprover.zulipchat.com}）回答問題。
+
+%=====================================================================
+\appendix
+\section{輸入符號}
+\label{app:unicode}
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+符號 & 輸入 & 符號 & 輸入\\
+\midrule
+\texttt{ℝ} & \texttt{\textbackslash R} & \texttt{ℕ} & \texttt{\textbackslash N}\\
+\texttt{ℤ} & \texttt{\textbackslash Z} & \texttt{ℂ} & \texttt{\textbackslash C}\\
+\texttt{∀} & \texttt{\textbackslash forall} & \texttt{∃} & \texttt{\textbackslash exists}\\
+\texttt{→} & \texttt{\textbackslash to} & \texttt{↔} & \texttt{\textbackslash iff}\\
+\texttt{∧} & \texttt{\textbackslash and} & \texttt{∨} & \texttt{\textbackslash or}\\
+\texttt{¬} & \texttt{\textbackslash not} & \texttt{≠} & \texttt{\textbackslash ne}\\
+\texttt{≤} & \texttt{\textbackslash le} & \texttt{≥} & \texttt{\textbackslash ge}\\
+\texttt{∈} & \texttt{\textbackslash in} & \texttt{⊆} & \texttt{\textbackslash sub}\\
+\texttt{ω} & \texttt{\textbackslash omega} & \texttt{φ} & \texttt{\textbackslash phi}\\
+\texttt{⟨ ⟩} & \texttt{\textbackslash <} 和 \texttt{\textbackslash >} & \texttt{∑} & \texttt{\textbackslash sum}\\
+\texttt{∫} & \texttt{\textbackslash int} & \texttt{⊢} & \texttt{\textbackslash |-}\\
+\texttt{₀ ₁} & \texttt{\textbackslash 0 \textbackslash 1} & \texttt{²} & \texttt{\textbackslash \^{}2}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+在 VS Code 中把滑鼠停在任何符號上，就會顯示它的輸入方法。
+
+\section{Tactic 摘要}
+\label{app:tactics}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+目標或情況 & 試用\\
+\midrule
+只有數字 & \texttt{norm\_num}\\
+代數恆等式 & \texttt{ring}，有分數時先 \texttt{field\_simp}\\
+線性不等式 & \texttt{linarith}\\
+非線性不等式 & \texttt{nlinarith [sq\_nonneg (...)]}、\texttt{positivity}\\
+\texttt{∀ x, ...} 或 \texttt{P → Q} & \texttt{intro x}\\
+\texttt{∃ x, ...} & \texttt{use} 見證\\
+\texttt{P ∧ Q} & \texttt{constructor}\\
+假設 \texttt{∃ x, ...} 或 \texttt{P ∧ Q} & \texttt{obtain ⟨x, hx⟩ := h}\\
+\texttt{¬ P} & \texttt{intro h}，然後推出矛盾\\
+要用一條等式 & \texttt{rw [h]}、\texttt{simp [h]}\\
+目標中有定義過的名字 & \texttt{unfold name}\\
+已知事實但形式略有不同 & \texttt{convert fact using 1}，然後 \texttt{ring}\\
+不知道事實的名字 & \texttt{exact?}、Loogle、LeanSearch\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{詞彙表}
+\label{app:glossary}
+
+\begin{description}
+\item[axiom（公理）] 不經證明而接受的陳述。見第~\ref{sec:audit}~節。
+\item[elan] 安裝和選擇 Lean 版本的程式。
+\item[goal（目標）] 證明某一點上還要證的東西，顯示在 \texttt{⊢} 之後。
+\item[hypothesis（假設）] 定理的前提，寫在冒號之前的括號裡。
+\item[infoview（資訊視窗）] VS Code 中顯示目標的面板。
+\item[kernel（核心）] Lean 中檢查證明的小核心。
+\item[lake] Lean 的建置工具。\texttt{lake build} 編譯專案。
+\item[Mathlib] Lean 的數學庫。
+\item[\texttt{Prop}] 命題的型別。
+\item[\texttt{sorry}] 缺少的證明的佔位符。含 \texttt{sorry} 的定理沒有被證明。
+\item[tactic（策略）] 證明中的指令，例如 \texttt{ring} 或 \texttt{intro}。
+\end{description}
+
+\section*{致謝}
+本講義和習題由 AI 助手 Claude（Anthropic）協助起草。每個 Lean 例子在收錄前都在 Lean v4.29.0 與 Mathlib v4.29.0 下編譯過。
+
+\end{document}

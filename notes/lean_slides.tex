@@ -1,0 +1,935 @@
+\documentclass[aspectratio=169,10pt,t]{beamer}
+\usepackage{fontspec}
+\setsansfont{Fira Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.84]
+\usepackage{unicode-math}
+\setmathfont{Latin Modern Math}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{tabularray}
+\usepackage{minted}
+\setminted{fontsize=\footnotesize,breaklines,style=friendly,escapeinside=@@}
+
+% ---------- colours ----------
+\definecolor{paper}{HTML}{1F5FAD}
+\definecolor{paperbg}{HTML}{EAF2FC}
+\definecolor{lean}{HTML}{6A3FA0}
+\definecolor{leanbg}{HTML}{F2ECFA}
+\definecolor{diff}{HTML}{C2410C}
+\definecolor{diffbg}{HTML}{FFF1E6}
+\definecolor{same}{HTML}{15803D}
+\definecolor{samebg}{HTML}{E8F6EC}
+\definecolor{head}{HTML}{334155}
+\definecolor{rule}{HTML}{CBD5E1}
+\definecolor{codebg}{HTML}{F7F7FA}
+\definecolor{try}{HTML}{0E7490}
+\definecolor{trybg}{HTML}{E6F6F9}
+\definecolor{warn}{HTML}{B45309}
+\definecolor{bgtag}{HTML}{6B7280}
+
+% ---------- beamer look ----------
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{frametitle}{fg=white,bg=head}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.6ex,dp=1.2ex,leftskip=0.6cm]{frametitle}
+    \insertframetitle
+  \end{beamercolorbox}}
+\addtobeamertemplate{frametitle}{}{\vspace{-6pt}}
+\setbeamertemplate{footline}{%
+  \hfill{\color{head!60}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}\hspace{0.5cm}\vspace{0.25cm}}
+\setbeamercolor{normal text}{fg=head!95!black}
+\setbeamercolor{itemize item}{fg=paper}
+\setbeamercolor{enumerate item}{fg=paper}
+\setbeamertemplate{itemize item}{\small$\blacktriangleright$}
+\setlength{\leftmargini}{1.2em}
+
+% ---------- boxes ----------
+\tcbset{boxsep=2pt,left=5pt,right=5pt,top=4pt,bottom=4pt,arc=2mm,fonttitle=\bfseries,before upper=\raggedright}
+\newtcolorbox{paperbox}[1][]{colback=paperbg,colframe=paper,#1}
+\newtcolorbox{leanbox}[1][]{colback=leanbg,colframe=lean,#1}
+\newtcolorbox{diffbox}[1][]{colback=diffbg,colframe=diff,#1}
+\newtcolorbox{samebox}[1][]{colback=samebg,colframe=same,#1}
+\newtcolorbox{headbox}[1][]{colback=head!6,colframe=head,#1}
+\newtcolorbox{trybox}[1][]{colback=trybg,colframe=try,#1}
+\newcommand{\badge}[2]{\tcbox[on line,colback=#1,colframe=#1,coltext=white,boxsep=0.5pt,left=3pt,right=3pt,top=0.5pt,bottom=0.5pt,arc=5pt,fontupper=\scriptsize\bfseries]{#2}}
+\newcommand{\ok}{\badge{same}{accepted}}
+\newcommand{\no}{\badge{diff}{rejected}}
+\newcommand{\code}[1]{\mbox{\texttt{#1}}}
+\newcommand{\tryit}{\badge{try}{TRY IT}}
+\newcommand{\bgtag}{\badge{bgtag}{BACKGROUND}}
+
+\title{Checking the theorems of a physics paper with Lean~4}
+\subtitle{A first introduction for physicists}
+\author{Chon-Fai Kam}
+\date{December 2026}
+
+\begin{document}
+
+% =================== 1 ===================
+\begin{frame}[plain]
+\vspace{-4pt}
+\begin{tcolorbox}[colback=head,colframe=head,coltext=white,arc=2mm,left=0.8cm,right=0.8cm,top=0.5cm,bottom=0.5cm]
+{\LARGE\bfseries Checking the theorems of a physics paper with Lean~4}\par\vspace{6pt}
+{\large A first introduction for physicists}
+\end{tcolorbox}
+\vspace{0.2cm}
+\begin{columns}[T]
+\column{0.56\textwidth}
+{\large\bfseries Dr.\ KAM, Chonfai}\par\vspace{4pt}
+\scriptsize
+Dipartimento di Fisica e Chimica ``Emilio Segr\`e'', Universit\`a degli Studi di Palermo\par\vspace{3pt}
+DSIMB, Inserm, BIGR U1134, Universit\'e Paris Cit\'e and Universit\'e de La R\'eunion\par\vspace{3pt}
+\texttt{dubussygauss@gmail.com}
+\column{0.4\textwidth}
+\begin{headbox}[title=Presented at]
+\scriptsize Department of Physics, School of Physics, Mathematics and Computing, The University of Western Australia\par\vspace{2pt}
+4 December 2026
+\end{headbox}
+\begin{samebox}
+\scriptsize Case study: the formal proof behind \emph{The Hannay angle of a nonlinear spin} (Kam and Kuo, 2026)
+\end{samebox}
+\end{columns}
+\end{frame}
+
+% =================== 2 ===================
+\begin{frame}{Who does what}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=6pt]
+\begin{leanbox}[title=AI assistant]
+Writes the definitions and the proofs.\par\medskip
+Proposes the statements.\par\medskip
+Fixes the errors Lean reports.
+\end{leanbox}
+\begin{samebox}[title=Lean kernel]
+Checks every step of every proof.\par\medskip
+Nobody needs to read the proofs.
+\end{samebox}
+\begin{paperbox}[title=Physicist]
+Reads every definition and every statement.\par\medskip
+Checks that each says what the paper says.
+\end{paperbox}
+\end{tcbraster}
+\vspace{0.5cm}
+\begin{diffbox}
+\centering\large\bfseries You never need to read a proof.\\ You must read every statement.
+\end{diffbox}
+\end{frame}
+
+% =================== 3 ===================
+\begin{frame}{What Lean guarantees and what it does not}
+\begin{samebox}[title=Guaranteed]
+The proof establishes the statement \textbf{exactly as written}.
+\end{samebox}
+\vspace{4pt}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=6pt]
+\begin{diffbox}[title=Not guaranteed 1]
+The statement means what you think.\par\medskip
+\small A misplaced quantifier gives a theorem about something else.
+\end{diffbox}
+\begin{diffbox}[title=Not guaranteed 2]
+The definitions are the right ones.\par\medskip
+\small A wrong definition of ``bounded'' lets Lean prove that every function is bounded.
+\end{diffbox}
+\begin{diffbox}[title=Not guaranteed 3]
+The assumptions are true.\par\medskip
+\small An impossible hypothesis makes every conclusion provable.
+\end{diffbox}
+\end{tcbraster}
+\end{frame}
+
+% =================== 4 ===================
+\begin{frame}[fragile]{A first Lean file}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{leanbox}[title=Exercise 2]
+\begin{minted}{lean4}
+import Mathlib
+
+theorem e2a : (3 : ℝ) * 4 - 2 = 10 := by
+  norm_num
+\end{minted}
+\end{leanbox}
+\vspace{2pt}
+\begin{tblr}{colspec={Q[l,wd=2.2cm] X[l]},rowsep=1pt,hlines={rule},row{1}={bg=head,fg=white,font=\bfseries}}
+Part & Meaning\\
+\code{theorem e2a} & a theorem and its name\\
+\code{(3 : ℝ)} & 3 is a real number\\
+after the colon & the statement\\
+\code{:= by} & the proof starts\\
+\code{norm\_num} & a tactic for arithmetic\\
+\end{tblr}
+\column{0.42\textwidth}
+\begin{headbox}[title=The infoview shows the goal]
+Cursor after \code{by}:
+\begin{minted}{text}
+⊢ 3 * 4 - 2 = 10
+\end{minted}
+Cursor after \code{norm\_num}:
+\begin{minted}{text}
+No goals
+\end{minted}
+\end{headbox}
+\begin{paperbox}
+The symbol \code{⊢} reads \textbf{``to prove''}.\par
+\code{No goals} means the proof is complete.
+\end{paperbox}
+\end{columns}
+\end{frame}
+
+% =================== 5 ===================
+\begin{frame}[fragile]{Lean says no}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{samebox}[title={\ok\ \ The true statement}]
+\begin{minted}{lean4}
+theorem e2a : (3 : ℝ) * 4 - 2 = 10 := by
+  norm_num
+\end{minted}
+\small\code{Goals accomplished!}
+\end{samebox}
+\column{0.48\textwidth}
+\begin{diffbox}[title={\no\ \ One digit changed}]
+\begin{minted}{lean4}
+theorem e2a : (3 : ℝ) * 4 - 2 = 11 := by
+  norm_num
+\end{minted}
+\small\code{unsolved goals}\par\code{⊢ False}
+\end{diffbox}
+\end{columns}
+\vspace{6pt}
+\begin{headbox}
+\code{norm\_num} computes $3\cdot4-2=10$, so the goal $10=11$ becomes \code{False}. A false statement has no proof, and Lean refuses the theorem.
+\end{headbox}
+\end{frame}
+
+% =================== TRY: first session ===================
+\begin{frame}[fragile]{\tryit\ Your first session}
+\begin{columns}[T]
+\column{0.58\textwidth}
+\begin{trybox}[title=Steps]
+\footnotesize
+\begin{enumerate}\setlength{\itemsep}{2pt}
+\item Install VS Code and the extension \textbf{Lean 4} by \code{leanprover}. Choose \emph{Install Lean Versions Automatically}.
+\item Unzip \code{LeanCourse.zip}. In a terminal inside the folder run
+\begin{minted}{text}
+lake exe cache get
+\end{minted}
+It downloads the precompiled Mathlib, about 8{,}000 files.
+\item In VS Code choose \textbf{File $\to$ Open Folder} and pick \code{LeanCourse}.
+\item Open \code{Solutions/E02\_FirstTactics.lean}. Put the cursor after \code{by}, then after \code{norm\_num}, and watch the infoview.
+\item Change \code{10} to \code{11}, read the red error, then press \textbf{Cmd+Z}.
+\end{enumerate}
+\end{trybox}
+\column{0.39\textwidth}
+\begin{headbox}[title=Signs in the editor]
+\footnotesize
+\badge{same}{blue tick} the theorem is proved\par\smallskip
+\badge{diff}{red cross} the proof fails\par\smallskip
+\badge{warn}{yellow triangle} the proof uses \code{sorry}\par\smallskip
+A number next to a file name counts its warnings.
+\end{headbox}
+\begin{paperbox}[title=When something disappears]
+\footnotesize The infoview comes back with \textbf{Cmd+Shift+Enter}.\par\smallskip
+Inside a proof every line starts with two spaces. A new command such as \code{\#check} starts at the left margin.
+\end{paperbox}
+\end{columns}
+\end{frame}
+
+% =================== 6 ===================
+\begin{frame}[fragile]{What Lean is built on: dependent type theory}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=6pt]
+\begin{paperbox}[title=1. Every object has a type]
+\code{3 : ℕ}\quad \code{π : ℝ}\par \code{Real.sin : ℝ → ℝ}\par\medskip
+\small An ill-typed expression is rejected before anything is computed, as dimensional analysis rejects $3\,\mathrm{m}+2\,\mathrm{s}$.
+\end{paperbox}
+\begin{leanbox}[title=2. Propositions are types]
+A statement \code{2 + 2 = 4} is a type.\par\medskip
+A proof of it is an object of that type.\par\medskip
+\small Checking a proof is checking a type. A small program, the kernel, can do it mechanically.
+\end{leanbox}
+\begin{samebox}[title=3. Types may depend on values]
+\code{Fin n → ℝ} is the type of vectors of length $n$.\par\medskip
+\small A proof of \code{∀ x, P x} is a function whose output type \code{P x} changes with the input $x$. This is what ``dependent'' means.
+\end{samebox}
+\end{tcbraster}
+\vspace{4pt}
+\begin{headbox}
+\small Lean's logic is the \textbf{calculus of constructions} of Coquand and Huet (1988), extended by inductive types. The proof assistant Rocq, formerly Coq, uses the same family of theories.
+\end{headbox}
+\end{frame}
+
+% =================== 9 ===================
+\begin{frame}[fragile]{Reading statements: eight symbols are enough}
+\begin{columns}[T]
+\column{0.38\textwidth}
+\begin{tblr}{colspec={Q[l,wd=1.9cm] X[l]},rowsep=2pt,hlines={rule},row{1}={bg=head,fg=white,font=\bfseries}}
+Lean & Read as\\
+\code{∀ x : ℝ,} & for every real $x$\\
+\code{∃ n : ℕ,} & there is a natural $n$ with\\
+\code{→} & if \dots\ then\\
+\code{∧} & and\\
+\code{∨} & or\\
+\code{↔} & if and only if\\
+\code{¬} & not\\
+\code{⊢} & to prove\\
+\end{tblr}
+\column{0.59\textwidth}
+\begin{leanbox}[title=Exercise 1 (a) to (c)]
+\begin{minted}{lean4}
+theorem e1a : ∀ x : ℝ, 0 ≤ x ^ 2
+theorem e1b : ∃ n : ℕ, n + 3 = 5
+theorem e1c (x : ℝ) : 0 < x → 0 < x ^ 2
+\end{minted}
+\end{leanbox}
+\begin{paperbox}
+\small (a) Every real number has a nonnegative square.\par
+(b) Some natural number $n$ satisfies $n+3=5$.\par
+(c) For every real $x$, if $x>0$ then $x^2>0$.
+\end{paperbox}
+\begin{samebox}
+\small Before the last colon come the variables and hypotheses. After it comes the conclusion.
+\end{samebox}
+\end{columns}
+\end{frame}
+
+% =================== TRY: replace sorry ===================
+\begin{frame}[fragile]{\tryit\ Replace each \code{sorry} in Exercise 1}
+\vspace{-2pt}
+\begin{tblr}{width=\linewidth,colspec={Q[c,wd=0.4cm] Q[l,wd=3.5cm] Q[l,wd=4.2cm] X[l]},rowsep=0pt,hlines={rule},row{1}={bg=try,fg=white,font=\bfseries\small},cells={font=\scriptsize}}
+ & Statement & Replace \code{sorry} by & The infoview shows\\
+a & \code{∀ x : ℝ, 0 ≤ x \textasciicircum{} 2} & \code{intro x}\newline\code{positivity} & after \code{intro x}:\quad \code{x : ℝ}\quad \code{⊢ 0 ≤ x \textasciicircum{} 2}\\
+b & \code{∃ n : ℕ, n + 3 = 5} & \code{use 2} & \code{No goals}, since Lean checks $2+3=5$ itself\\
+c & \code{(x : ℝ) : 0 < x → 0 < x \textasciicircum{} 2} & \code{intro hx}\newline\code{positivity} & after \code{intro hx}:\quad \code{hx : 0 < x}\quad \code{⊢ 0 < x \textasciicircum{} 2}\\
+d & \code{∀ ε : ℝ, 0 < ε →}\newline\code{∃ δ : ℝ, 0 < δ ∧ δ < ε} & \code{intro ε hε}\newline\code{use ε / 2}\newline\code{constructor}\newline\code{linarith}\newline\code{linarith} & after \code{constructor}: \code{2 goals},\newline \code{case h.left ⊢ 0 < ε / 2}\newline \code{case h.right ⊢ ε / 2 < ε}\\
+e & \code{HasDerivAt (fun s : ℝ => s \textasciicircum{} 2)}\newline\code{(2 * t) t} & \code{simpa using}\newline\code{hasDerivAt\_pow 2 t} & \code{No goals}, see the next library slide\\
+f & \code{¬ (∀ n : ℕ, n - 1 + 1 = n)} & \code{intro h}\newline\code{have h0 := h 0}\newline\code{norm\_num at h0} & after \code{have}:\quad \code{h0 : 0 - 1 + 1 = 0}\quad \code{⊢ False}\\
+\end{tblr}
+\vspace{3pt}
+\begin{trybox}
+\scriptsize Open \code{Exercises/E01\_Statements.lean}, not the copy in \code{Solutions}. A finished proof turns the yellow triangle into a blue tick.
+\end{trybox}
+\end{frame}
+
+% =================== 10 ===================
+\begin{frame}[fragile]{The order of quantifiers matters}
+\begin{leanbox}[title=Exercise 1 (d)]
+\begin{minted}{lean4}
+theorem e1d : ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ δ < ε
+\end{minted}
+\end{leanbox}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{diffbox}[title=Two common misreadings]
+\small\textbf{``There is an $\varepsilon$''.} The statement starts with \code{∀}, so it must hold for every $\varepsilon$.\par\smallskip
+\textbf{``$\delta$ with itself''.} \code{0 < δ ∧ δ < ε} joins two statements, $(0<\delta)$ and $(\delta<\varepsilon)$.
+\end{diffbox}
+\column{0.48\textwidth}
+\begin{samebox}[title=Correct reading]
+\small For every real $\varepsilon>0$ there is a real $\delta$ with $0<\delta$ and $\delta<\varepsilon$.
+\end{samebox}
+\begin{headbox}[title=The proof follows the paper]
+\begin{minted}{lean4}
+  intro ε hε     -- given ε > 0
+  use ε / 2      -- take δ = ε/2
+  constructor    -- two goals
+  linarith       -- 0 < ε/2
+  linarith       -- ε/2 < ε
+\end{minted}
+\end{headbox}
+\end{columns}
+\end{frame}
+
+% =================== 11 ===================
+\begin{frame}[fragile]{Obvious but false}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{diffbox}[title=Exercise 1 (f)]
+\begin{minted}{lean4}
+theorem e1f : ¬ (∀ n : ℕ, n - 1 + 1 = n)
+\end{minted}
+\small Natural numbers have no negatives, so Lean sets $0-1=0$. For $n=0$ the left side is $0+1=1\neq0$. The statement inside the brackets is false, and Lean proves its negation.
+\end{diffbox}
+\begin{headbox}
+\begin{minted}{lean4}
+  intro h            -- assume it holds
+  have h0 := h 0     -- put n = 0
+  norm_num at h0     -- h0 becomes 1 = 0
+\end{minted}
+\end{headbox}
+\column{0.47\textwidth}
+\begin{tblr}{colspec={Q[c,wd=0.4cm] X[l]},rowsep=2pt,hlines={rule},row{1}={bg=diff,fg=white,font=\bfseries}}
+ & Five traps for physicists\\
+1 & Subtraction in $\mathbb N$ stops at 0: \code{3 - 5 = 0}\\
+2 & Division by zero gives zero: \code{x / 0 = 0}\\
+3 & The derivative of a non-differentiable function is 0\\
+4 & Division in $\mathbb N$ rounds down: \code{2 / 3 = 0}\\
+5 & Natural numbers in real formulas appear as \code{↑n}\\
+\end{tblr}
+\end{columns}
+\end{frame}
+
+% =================== 12 ===================
+\begin{frame}[fragile]{Three ways an AI can change your theorem}
+\small The paper says: \emph{for every natural number $n$, $n-1+1=n$.}
+\vspace{2pt}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=6pt]
+\begin{diffbox}[title={\no\ \ Literal}]
+\begin{minted}{lean4}
+∀ n : ℕ,
+  n - 1 + 1 = n
+\end{minted}
+\scriptsize Cannot be proved. Lean has found a problem with the original sentence.
+\end{diffbox}
+\begin{samebox}[title={\ok\ \ Extra hypothesis}]
+\begin{minted}{lean4}
+(n : ℕ) (hn : 0 < n) :
+  n - 1 + 1 = n
+\end{minted}
+\scriptsize Proved by \code{omega}. It says nothing about $n=0$.
+\end{samebox}
+\begin{samebox}[title={\ok\ \ Different type}]
+\begin{minted}{lean4}
+(n : ℤ) :
+  n - 1 + 1 = n
+\end{minted}
+\scriptsize Proved by \code{ring}. Now $n$ may be negative.
+\end{samebox}
+\end{tcbraster}
+\vspace{4pt}
+\begin{paperbox}
+\small Lean accepts both changed versions without any warning. Only a reader who compares them with the paper can tell whether $n\ge1$ or $n\in\mathbb Z$ is what the paper means.
+\end{paperbox}
+\end{frame}
+
+% =================== 13 ===================
+\begin{frame}[fragile]{Reading a Mathlib theorem}
+\begin{leanbox}[title=\code{\#check sq\_nonneg}]
+\begin{minted}{lean4}
+sq_nonneg.{u} {R : Type u} [Semiring R] [LinearOrder R] [ExistsAddOfLE R]
+  [PosMulMono R] [AddLeftMono R] (a : R) : 0 ≤ a ^ 2
+\end{minted}
+\end{leanbox}
+\begin{columns}[T]
+\column{0.42\textwidth}
+\begin{tblr}{colspec={Q[c,wd=1.0cm] Q[l,wd=1.7cm] X[l]},cells={font=\small},rowsep=2pt,hlines={rule},row{1}={bg=head,fg=white,font=\bfseries}}
+Bracket & From & Example\\
+\code{( )} & you & \code{(a : R)}\\
+\code{\{ \}} & Lean infers it & \code{\{R : Type u\}}\\
+\code{[ ]} & Lean finds it in the library & \code{[LinearOrder R]}\\
+\end{tblr}
+\column{0.55\textwidth}
+\begin{paperbox}[title=Read as]
+\small For every number system $R$ that can add, multiply and compare consistently, and for every $a$ in $R$, $0\le a^2$.
+\end{paperbox}
+\begin{samebox}
+\small $\mathbb R$ meets all five conditions. $\mathbb C$ fails \code{LinearOrder}, since complex numbers cannot be compared. The name reads ``square nonnegative''.
+\end{samebox}
+\end{columns}
+\end{frame}
+
+% =================== five conditions ===================
+\begin{frame}{The five conditions of \code{sq\_nonneg}, one by one}
+\vspace{-2pt}
+\begin{tblr}{width=\linewidth,colspec={Q[l,wd=4.6cm] X[1.6,l] X[1,l]},rowsep=0.5pt,hlines={rule},row{1}={bg=head,fg=white,font=\bfseries\small},cells={font=\scriptsize}}
+Condition and full name & It says & The proof uses it to\\
+\code{Semiring R}\newline\textit{semi-ring, a ring without subtraction} & $R$ has $+$ and $\times$ with $0$ and $1$ and the usual rules. Subtraction is not required, so $\mathbb N$ qualifies. & turn $a^2$ into $b^2$ by algebra\\
+\code{LinearOrder R}\newline\textit{linear order, also called total order} & Any two elements compare. Either $a\le b$ or $b\le a$. & split into $0\le a$ and $a<0$\\
+\code{ExistsAddOfLE R}\newline\textit{exists add of LE, LE = less or equal} & If $a\le b$ then $b=a+c$ for some $c$. In $\mathbb R$ take $c=b-a$. & write $0=a+b$ when $a<0$\\
+\code{PosMulMono R}\newline\textit{positive multiplication is monotone} & If $c\ge0$ then $a\le b$ gives $c\,a\le c\,b$. Here positive means $\ge0$. & get $a\cdot a\ge0$ when $a\ge0$\\
+\code{AddLeftMono R}\newline\textit{addition on the left is monotone} & $a\le b$ gives $c+a\le c+b$. & show $b>0$ when $a<0$\\
+\end{tblr}
+\vspace{2pt}
+\begin{tcbraster}[raster columns=2,raster equal height,raster column skip=6pt]
+\begin{paperbox}[title=Mathlib's proof on paper]
+\scriptsize If $0\le a$ then $a\cdot a\ge0$ by \code{PosMulMono}. If $a<0$ write $0=a+b$ by \code{ExistsAddOfLE}. Then $b>0$, since $b\le0$ would give $a+b<0$ by \code{AddLeftMono}. Thus $b=-a$ and $a^2=b^2\ge0$.
+\end{paperbox}
+\begin{samebox}
+\scriptsize Mathlib asks only for what the proof uses. The same theorem thus covers $\mathbb N$, $\mathbb Z$, $\mathbb Q$ and $\mathbb R$. $\mathbb N$ has no subtraction, so the first condition is \code{Semiring} and not \code{Ring}.\par\smallskip
+\tryit\ Hover over a condition name in VS Code to read its description.
+\end{samebox}
+\end{tcbraster}
+\end{frame}
+
+% =================== TRY: library ===================
+\begin{frame}[fragile]{\tryit\ Find a library theorem and use it}
+\begin{columns}[T]
+\column{0.49\textwidth}
+\begin{trybox}[title=Step 1: ask Lean for the statement]
+\begin{minted}{lean4}
+#check sq_nonneg
+\end{minted}
+\scriptsize The infoview prints \code{(a : R) : 0 ≤ a \textasciicircum{} 2} with the conditions on $R$.
+\end{trybox}
+\begin{trybox}[title=Step 2: use it by name]
+\begin{minted}{lean4}
+theorem e1a : ∀ x : ℝ, 0 ≤ x ^ 2 := by
+  intro x
+  exact sq_nonneg x
+\end{minted}
+\scriptsize \code{exact} closes the goal with one theorem. Here it replaces \code{positivity}.
+\end{trybox}
+\column{0.48\textwidth}
+\begin{trybox}[title=Step 3: a derivative]
+\begin{minted}{lean4}
+#check hasDerivAt_pow
+\end{minted}
+\begin{minted}[fontsize=\scriptsize]{lean4}
+(n : ℕ) (x : @$\Bbbk$@) :
+  HasDerivAt (fun x => x ^ n) (↑n * x ^ (n - 1)) x
+\end{minted}
+\scriptsize
+With $n=2$ and $x=t$ it gives the derivative \code{↑2 * t \textasciicircum{} (2 - 1)}. The exercise asks for \code{2 * t}. The tactic \code{simp} turns one into the other, so
+\begin{minted}{lean4}
+  simpa using hasDerivAt_pow 2 t
+\end{minted}
+\end{trybox}
+\begin{diffbox}
+\scriptsize VS Code may offer an AI suggestion in grey, such as \code{exact hasDerivAt\_pow 2 t}. Accept it with Tab if you like. Lean checks it like any other proof.
+\end{diffbox}
+\end{columns}
+\end{frame}
+
+% =================== 14 ===================
+\begin{frame}{A proof is an object, built by tactics}
+\small Slide 7 said that a proof is an object of a type. Every tactic builds part of that object.
+\vspace{2pt}
+
+\begin{tblr}{width=\linewidth,colspec={Q[l,wd=2.4cm] X[l] Q[l,wd=3.2cm] Q[l,wd=3.4cm]},rowsep=0.5pt,hlines={rule},row{1}={bg=head,fg=white,font=\bfseries}}
+Statement & What a proof of it is & Tactic & On paper\\
+$P\to Q$ & a function from proofs of $P$ to proofs of $Q$ & \code{intro h} & assume $P$\\
+$\forall x,\,P\,x$ & a function that takes $x$ to a proof of $P\,x$ & \code{intro x} & take any $x$\\
+$\exists x,\,P\,x$ & a pair: a value of $x$ and a proof of $P\,x$ & \code{use 2} & take $x=2$\\
+$P\wedge Q$ & a pair of proofs & \code{constructor} & prove both\\
+$h:\exists x,\,P\,x$ given & a pair to take apart & \code{obtain ⟨x, hx⟩ := h} & let $x$ be such that $P\,x$\\
+$\neg P$ & a function from proofs of $P$ to \code{False} & \code{intro h} & suppose $P$, find a contradiction\\
+\end{tblr}
+\vspace{2pt}
+\begin{samebox}
+\small The tactics \code{norm\_num}, \code{linarith}, \code{positivity} and \code{simp} build the remaining pieces automatically. A Lean proof follows the same steps as the proof on paper. Slides 28 to 30 show how this view becomes a mathematical semantics in category theory.
+\end{samebox}
+\end{frame}
+
+% =================== 7 ===================
+\begin{frame}{The three standard axioms}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=6pt]
+\begin{paperbox}[title=\code{propext}]
+\textbf{Propositional extensionality}\par\medskip
+If $P\leftrightarrow Q$ then $P=Q$.\par\medskip
+\small Two statements that imply each other may replace each other everywhere.
+\end{paperbox}
+\begin{leanbox}[title=\code{Classical.choice}]
+\textbf{The axiom of choice}\par\medskip
+From a nonempty type one may pick an element.\par\medskip
+\small It gives the law of the excluded middle and thus proof by contradiction.
+\end{leanbox}
+\begin{samebox}[title=\code{Quot.sound}]
+\textbf{Soundness of quotients}\par\medskip
+Equivalent elements are equal in the quotient.\par\medskip
+\small It builds $\mathbb Q$ and $\mathbb R$, the reals as Cauchy sequences up to equivalence.
+\end{samebox}
+\end{tcbraster}
+\vspace{4pt}
+\begin{diffbox}
+\small All of Mathlib rests on these three. Their consistency follows from set theory with large cardinals (Carneiro, 2019). The command \code{\#print axioms} lists the axioms a proof uses. \textbf{It may show these three or fewer. Any other name needs an explanation.}
+\end{diffbox}
+\end{frame}
+
+% =================== 15 ===================
+\begin{frame}[fragile]{Four red flags}
+\small Every theorem below compiles. Each one proves less than it seems to prove.
+\vspace{2pt}
+\begin{columns}[T]
+\column{0.49\textwidth}
+\begin{diffbox}[title=1. A missing proof]
+\begin{minted}{lean4}
+theorem flag1 : (2 : ℝ) ^ 10 = 1024 := by
+  sorry
+\end{minted}
+\end{diffbox}
+\begin{diffbox}[title=2. A false axiom]
+\begin{minted}{lean4}
+axiom bogus : (1 : ℝ) = 2
+theorem flag2 : (0 : ℝ) = 1 := by
+  linarith [bogus]
+\end{minted}
+\end{diffbox}
+\column{0.49\textwidth}
+\begin{diffbox}[title=3. An impossible hypothesis]
+\begin{minted}{lean4}
+theorem flag3 (x : ℝ) (h : x ^ 2 < 0) :
+    x = 42 := by
+  nlinarith [sq_nonneg x]
+\end{minted}
+\end{diffbox}
+\begin{diffbox}[title=4. A wrong definition]
+\begin{minted}{lean4}
+def WronglyBounded (f : ℝ → ℝ) : Prop :=
+  ∀ x, ∃ M, |f x| ≤ M
+theorem flag4 : WronglyBounded (fun x => x)
+\end{minted}
+\end{diffbox}
+\end{columns}
+\end{frame}
+
+% =================== 16 ===================
+\begin{frame}{What the axiom audit catches}
+\begin{tblr}{width=\linewidth,colspec={Q[l,wd=1.3cm] X[l] Q[l,wd=3.9cm] Q[l,wd=2.6cm]},rowsep=1pt,cells={font=\small},hlines={rule},row{1}={bg=head,fg=white,font=\bfseries},
+  cell{2-3}{4}={bg=samebg},cell{4-5}{4}={bg=diffbg}}
+Theorem & Problem & \code{\#print axioms} shows & Caught by\\
+\code{flag1} & the proof contains \code{sorry} & \code{sorryAx} & \badge{same}{the machine}\\
+\code{flag2} & a false axiom proves $0=1$ & \code{bogus} & \badge{same}{the machine}\\
+\code{flag3} & no real $x$ has $x^2<0$, so the theorem is empty & the three standard axioms & \badge{diff}{only a reader}\\
+\code{flag4} & \code{∀ x, ∃ M} lets $M$ depend on $x$, so every function qualifies & the three standard axioms & \badge{diff}{only a reader}\\
+\end{tblr}
+\vspace{4pt}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{samebox}[title=Against flag 3]
+\small Show that all hypotheses can hold together by giving one example.
+\end{samebox}
+\column{0.48\textwidth}
+\begin{samebox}[title=Against flag 4]
+\small Give every definition a counterexample. The function $f(x)=x$ should fail ``bounded''. With \code{WronglyBounded} it does not.
+\end{samebox}
+\end{columns}
+\end{frame}
+
+% =================== TRY: audit ===================
+\begin{frame}[fragile]{\tryit\ Run the audit on the four red flags}
+\begin{trybox}[title=Steps]
+\small Open \code{Exercises/E07\_RedFlags.lean}. Press \textbf{Cmd+$\downarrow$} to reach the end of the file. Put the cursor on each of the four lines \code{\#print axioms flag1} to \code{flag4} and read the infoview.
+\end{trybox}
+\begin{leanbox}[title=What you will see]
+\begin{minted}{text}
+'flag1' depends on axioms: [propext, @\colorbox{diffbg}{\textcolor{diff}{\textbf{sorryAx}}}@, Classical.choice, Quot.sound]
+'flag2' depends on axioms: [@\colorbox{diffbg}{\textcolor{diff}{\textbf{bogus}}}@, propext, Classical.choice, Quot.sound]
+'flag3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'flag4' depends on axioms: [propext, Classical.choice, Quot.sound]
+\end{minted}
+\end{leanbox}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{samebox}
+\small The audit catches \code{flag1} and \code{flag2}. Each shows a name outside the standard three.
+\end{samebox}
+\column{0.48\textwidth}
+\begin{diffbox}
+\small \code{flag3} and \code{flag4} look clean. Their problems sit in the statement and the definition, where only a reader finds them.
+\end{diffbox}
+\end{columns}
+\end{frame}
+
+
+% =================== TRY: open the paper's project ===================
+\begin{frame}[fragile]{\tryit\ Open the paper's own project}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\begin{trybox}[title=One command at a time in the terminal]
+\begin{minted}[fontsize=\scriptsize]{text}
+cd ~/Downloads
+git clone https://github.com/dubussygauss-lab/HannayLean.git
+cd HannayLean
+lake exe cache get
+lake build
+lake env lean Verify.lean
+\end{minted}
+\end{trybox}
+\begin{paperbox}[title=Then in VS Code]
+\scriptsize \textbf{File $\to$ New Window}, then \textbf{File $\to$ Open Folder} and pick \code{HannayLean}. One window holds one project, so the course and the paper sit in two windows.
+\end{paperbox}
+\column{0.41\textwidth}
+\begin{headbox}[title=What each step prints]
+\scriptsize
+\code{git clone}\quad 35 objects, done\par\smallskip
+\code{lake exe cache get}\quad \code{No files to download} when the course has already fetched the same Mathlib, then \code{Completed successfully!}\par\smallskip
+\code{lake build}\quad six \code{unused variable} warnings, then \code{Build completed successfully (8259 jobs)}. A yellow warning means the proof did not need that hypothesis, so the theorem holds more generally than stated.\par\smallskip
+\code{lake env lean Verify.lean}\quad 28 lines, each ending in \code{[propext, Classical.choice, Quot.sound]}. Thus no \code{sorry} and no added axiom.\par\smallskip
+Archive: doi:10.5281/zenodo.24641073
+\end{headbox}
+\end{columns}
+\end{frame}
+
+
+% =================== what you read ===================
+\begin{frame}{What you actually read in the Hannay-angle project}
+\begin{columns}[T]
+\column{0.36\textwidth}
+\begin{headbox}[title=The project]
+\begin{tblr}{colspec={X[l] Q[r]},rowsep=0pt,hlines={rule},cells={font=\footnotesize}}
+files & 10\\
+lines & 2616\\
+theorems and lemmas & 162\\
+definitions & 41\\
+theorems cited by the paper & 28\\
+\end{tblr}
+\end{headbox}
+\begin{samebox}[title=Measured]
+\footnotesize The 28 cited statements take 108 lines. All 41 definitions take about 100 lines. A reviewer reads at most about 210 of 2616 lines, \textbf{about 8\%}.
+\end{samebox}
+\column{0.61\textwidth}
+\begin{paperbox}[title=Read]
+\footnotesize
+\textbf{The 28 cited statements}, from \code{theorem} to \code{:=}, without the proof after \code{by}.\par\smallskip
+\textbf{Every definition these statements use}, followed down. \code{theorem1\_conditional} uses \code{topI}, which uses \code{topU}, which uses \code{topM} and \code{ellK}. A mistake in any of them changes what the theorem says.
+\end{paperbox}
+\begin{diffbox}[title=Skip]
+\footnotesize
+All proofs after \code{by}.\par\smallskip
+The 134 lemmas the paper does not cite, such as \code{mem\_U}, \code{lam\_eq} and \code{analyticAt\_δ} in \code{Main.lean}. They are steps inside proofs, and the kernel checks them.
+\end{diffbox}
+\begin{headbox}
+\footnotesize The README maps each equation of the paper to its Lean theorem and file.
+\end{headbox}
+\end{columns}
+\end{frame}
+
+% =================== definition 1/2 ===================
+\begin{frame}[fragile]{Reading a definition against the paper (1/2)}
+\begin{columns}[T]
+\column{0.44\textwidth}
+\begin{paperbox}[title={The paper, Eq.~(S3)}]
+\scriptsize For a nonempty open \textbf{interval} $J\subset\mathbb R$, $\mathcal A(J)$ is the ring of \textbf{complex-valued real-analytic} functions on $J$. A function $\phi\in\mathcal A(J)$ is D-finite on $J$ if there are $n\ge0$ and polynomials $p_0,\dots,p_n\in\mathbb C[x]$ with $p_n\neq0$ such that
+\[\textstyle\sum_{k=0}^{n}p_k(x)\,\phi^{(k)}(x)=0\quad\text{for all }x\in J.\]
+\end{paperbox}
+\column{0.53\textwidth}
+\begin{leanbox}[title={\code{Defs.lean}, lines 15 to 23}]
+\begin{minted}[fontsize=\tiny]{lean4}
+def DFiniteOn (φ : ℝ → ℝ) (J : Set ℝ) : Prop :=
+  ∃ (n : ℕ) (p : ℕ → ℝ[X]), p n ≠ 0 ∧
+    ∀ x ∈ J, ∑ k ∈ Finset.range (n + 1),
+      (p k).eval x * iteratedDeriv k φ x = 0
+
+def DFiniteOnC (φ : ℝ → ℝ) (J : Set ℝ) : Prop :=
+  ∃ (n : ℕ) (p : ℕ → ℂ[X]), p n ≠ 0 ∧
+    ∀ x ∈ J, ∑ k ∈ Finset.range (n + 1),
+      (p k).eval (x : ℂ) * ((iteratedDeriv k φ x : ℝ) : ℂ) = 0
+\end{minted}
+\end{leanbox}
+\end{columns}
+\vspace{2pt}
+\begin{tblr}{width=\linewidth,colspec={Q[c,wd=0.4cm] Q[l,wd=3.2cm] X[l] X[l] Q[c,wd=1.6cm]},rowsep=0pt,hlines={rule},row{1}={bg=head,fg=white,font=\bfseries\scriptsize},cells={font=\scriptsize},cell{2-6}{5}={bg=diffbg},cell{7-8}{5}={bg=samebg}}
+ & Item & Paper & Lean & \\
+1 & where $\phi$ is defined & only on $J$ & on all of $\mathbb R$, \code{φ : ℝ → ℝ} & \badge{diff}{differs}\\
+2 & values of $\phi$ & complex & real & \badge{diff}{differs}\\
+3 & smoothness of $\phi$ & real-analytic & no condition & \badge{diff}{differs}\\
+4 & coefficients $p_k$ & complex, $\mathbb C[x]$ & real, \code{ℝ[X]} & \badge{diff}{differs}\\
+5 & the set $J$ & nonempty open interval & any set, \code{J : Set ℝ} & \badge{diff}{differs}\\
+6 & leading coefficient & $p_n\neq0$ & \code{p n ≠ 0} & \badge{same}{same}\\
+7 & the equation & $\sum_k p_k\,\phi^{(k)}=0$ on $J$ & \code{∑ (p k).eval x * iteratedDeriv k φ x = 0} & \badge{same}{same}\\
+\end{tblr}
+\end{frame}
+
+% =================== definition 2/2 ===================
+\begin{frame}{Reading a definition against the paper (2/2): does each difference matter?}
+\begin{tblr}{width=\linewidth,colspec={Q[c,wd=0.4cm] Q[l,wd=2.7cm] Q[c,wd=2.4cm] X[l]},rowsep=0.5pt,hlines={rule},row{1}={bg=head,fg=white,font=\bfseries\small},cells={font=\scriptsize}}
+ & Difference & Verdict & Reason\\
+1 & where $\phi$ is defined & \badge{same}{no effect here} & The theorem uses open sets $J$, and a derivative at a point of $J$ depends only on values near that point.\\
+2 & values of $\phi$ & \badge{same}{no effect here} & The theorem is applied to the energy $E(I)$, which is real.\\
+3 & smoothness of $\phi$ & \badge{same}{no effect here} & Lean sets the derivative of a non-differentiable function to 0 (trap 3). The energy is real-analytic on $(0,I_s)$, so \code{iteratedDeriv} gives its true derivatives.\\
+4 & coefficients $p_k$ & \badge{same}{covered} & \code{DFiniteOnC} uses complex coefficients, and the theorem excludes both definitions.\\
+5 & the set $J$ & \badge{same}{Lean is stronger} & The theorem holds for every nonempty open $J\subset(0,I_s)$, and every open interval is such a set.\\
+\end{tblr}
+\vspace{2pt}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{diffbox}[title=The method in three steps]
+\scriptsize
+1. Split the paper's definition and the Lean definition into the same items and put them side by side.\par
+2. Mark every item where the two differ.\par
+3. For each difference, ask whether it makes the Lean theorem stronger, equal or weaker than the paper. Only a weaker theorem is a problem.
+\end{diffbox}
+\column{0.48\textwidth}
+\begin{samebox}[title=Verdict]
+\scriptsize Five differences. None makes the Lean theorem weaker than the paper. Three have no effect, one is covered and one makes Lean stronger.
+\end{samebox}
+\end{columns}
+\end{frame}
+
+% =================== TRY: axiom experiment ===================
+\begin{frame}[fragile]{\tryit\ Turn the hypothesis into an axiom}
+\begin{columns}[T]
+\column{0.62\textwidth}
+\begin{trybox}[title={New file \code{AxiomTest.lean} at the top of \code{HannayLean}}]
+\begin{minted}[fontsize=\tiny]{lean4}
+import HannayLean
+
+open HannayLean Set
+
+-- A deliberate mistake: the DLMF expansion stated as an axiom.
+axiom dlmf_ax : DLMF_19_12_1
+
+-- Theorem 1 without the hypothesis hK. It now looks unconditional.
+theorem thm1_from_axiom (a b : ℝ) (hb : 0 < b) (hab : b < a) :
+    ∃ Is : ℝ, 0 < Is ∧ StrictMonoOn (topI (a / b)) (Ioo 0 1) ∧
+      topI (a / b) '' Ioo 0 1 = Ioo 0 Is ∧
+      ∀ E : ℝ → ℝ, (∀ y ∈ Ioo 0 1, E (topI (a / b) y) = b / 2 * y) →
+        ∀ J : Set ℝ, IsOpen J → J.Nonempty → J ⊆ Ioo 0 Is →
+          ¬ DFiniteOn E J ∧ ¬ DFiniteOnC E J :=
+  theorem1_conditional dlmf_ax a b hb hab
+
+#print axioms theorem1_conditional
+#print axioms thm1_from_axiom
+\end{minted}
+\end{trybox}
+\column{0.35\textwidth}
+\begin{trybox}[title=Steps]
+\scriptsize
+1. In the Explorer click \emph{New File} next to \code{HANNAYLEAN} and name it \code{AxiomTest.lean}.\par\smallskip
+2. Paste the code and press \textbf{Cmd+S}.\par\smallskip
+3. Put the cursor on the two \code{\#print axioms} lines.\par\smallskip
+4. Delete the file afterwards with right-click, \emph{Delete}, \emph{Move to Trash}.
+\end{trybox}
+\begin{headbox}[title=Reading the last line]
+\scriptsize The whole proof is one function call. \code{theorem1\_conditional} takes a proof of the DLMF formula and returns Theorem~1. The axiom supplies that proof.
+\end{headbox}
+\end{columns}
+\end{frame}
+
+% =================== harder than Python ===================
+\begin{frame}{Is Lean harder than Python?}
+\vspace{4pt}
+\begin{tblr}{width=\linewidth,colspec={Q[l,wd=3.0cm] X[l] X[l]},rowsep=1pt,cells={font=\small},hlines={rule},
+  row{1}={bg=head,fg=white,font=\bfseries},column{2}={bg=leanbg},column{3}={bg=paperbg},cell{1}{2-3}={bg=head}}
+ & Writing Lean & Reading Lean statements\\
+Who does it & mostly the AI assistant & you\\
+What it needs & tactics, library names, type classes & the mathematics of the paper, Lean's conventions, the meaning of library definitions\\
+Difficulty & higher than Python & harder than reading a paper, easier than writing Lean\\
+\end{tblr}
+\vspace{4pt}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{headbox}[title=Python]
+\footnotesize Python tells the computer what to do, step by step. A mistake shows when the program runs.
+\end{headbox}
+\column{0.48\textwidth}
+\begin{leanbox}[title=Lean]
+\footnotesize Lean states a mathematical claim with nothing left implicit. A gap shows before anything runs.
+\end{leanbox}
+\end{columns}
+\vspace{2pt}
+\begin{samebox}
+\footnotesize Reading needs the five traps and the library definitions on top of the paper's mathematics. The AI does not always succeed, and when it fails someone has to read the error messages.
+\end{samebox}
+\end{frame}
+
+% =================== 20 ===================
+\begin{frame}[fragile]{Hypothesis or axiom}
+\begin{columns}[T]
+\column{0.49\textwidth}
+\begin{samebox}[title=As in the paper: a named hypothesis]
+\begin{minted}[fontsize=\scriptsize]{lean4}
+theorem theorem1_conditional
+    (hK : DLMF_19_12_1) (a b : ℝ) ...
+\end{minted}
+\scriptsize Statement: \code{⊢ DLMF\_19\_12\_1 → ∀ (a b : ℝ), ...}\par
+Audit: \code{[propext, Classical.choice, Quot.sound]}\par\smallskip
+\footnotesize The condition is in the statement. Every reader sees it.
+\end{samebox}
+\column{0.49\textwidth}
+\begin{diffbox}[title=Experiment: the same fact as an axiom]
+\begin{minted}[fontsize=\scriptsize]{lean4}
+axiom dlmf_ax : DLMF_19_12_1
+theorem thm1_from_axiom (a b : ℝ) ... :=
+  theorem1_conditional dlmf_ax a b hb hab
+\end{minted}
+\scriptsize Statement: \code{⊢ ∀ (a b : ℝ), ...}\par
+Audit: \code{[dlmf\_ax, propext, Classical.choice, Quot.sound]}\par\smallskip
+\footnotesize The theorem looks unconditional. The condition shows only in the audit.
+\end{diffbox}
+\end{columns}
+\vspace{2pt}
+\begin{headbox}
+\footnotesize The two are logically equivalent. Lean cannot tell the true \code{dlmf\_ax} from the false \code{bogus}, so a verification never uses \code{axiom}. A missing fact enters as a named hypothesis, and the paper states it.
+\end{headbox}
+\begin{paperbox}
+\centering\bfseries To use this method you do not need to write Lean.\\ You need to read every statement of your own paper exactly.
+\end{paperbox}
+\end{frame}
+% =================== 8a syntax and semantics ===================
+\begin{frame}{\bgtag\ Syntax and semantics}
+\begin{columns}[T]
+\column{0.4\textwidth}
+\begin{leanbox}[title=Syntax: dependent type theory]
+\footnotesize Symbols and rules only. The basic sentences are \emph{judgments}.\par\smallskip
+\code{Γ ⊢ A type}\par\hspace*{1em}$A$ is a type in context $\Gamma$\par
+\code{Γ ⊢ t : A}\par\hspace*{1em}$t$ is a term, a proof, of $A$\par\smallskip
+The context $\Gamma$ is the list above \code{⊢} in the infoview, such as \code{x : ℝ, hx : 0 < x}. The rules say which judgments can be derived, not what the symbols mean.
+\end{leanbox}
+\begin{headbox}
+\footnotesize A formula written in coordinates is syntax. The geometric object it describes is semantics.
+\end{headbox}
+\column{0.57\textwidth}
+\begin{paperbox}[title={Semantics in a category $C$}]
+\begin{tblr}{colspec={X[l] X[1.4,l]},rowsep=1pt,hlines={rule},row{1}={bg=paper,fg=white,font=\bfseries\scriptsize},cells={font=\scriptsize}}
+Syntax & In the category $C$\\
+context $\Gamma$ & an object $\lBrack\Gamma\rBrack$\\
+type $A$ in context $\Gamma$ & a morphism $p_A:\lBrack\Gamma.A\rBrack\to\lBrack\Gamma\rBrack$, a family of fibres over $\lBrack\Gamma\rBrack$\\
+term $t:A$ & a section $s$ of $p_A$, so $p_A\circ s=\mathrm{id}$\\
+substitution $A[\sigma]$ & pullback $\sigma^{*}$ along $\sigma$\\
+$\Sigma$ types, $\exists$ and $\wedge$ & left adjoint to pullback\\
+$\Pi$ types, $\forall$ and $\to$ & right adjoint to pullback\\
+\end{tblr}
+\par\smallskip\scriptsize A \textbf{locally cartesian closed category} (LCCC) is one where pullback always has both adjoints, so $\Sigma$ and $\Pi$ always have an interpretation.
+\end{paperbox}
+\end{columns}
+\end{frame}
+
+% =================== 8b why left and right ===================
+\begin{frame}{\bgtag\ Why $\exists$ and $\wedge$ are left adjoints, $\forall$ and $\to$ right adjoints}
+\small Weakening $p^{*}$ reads a statement $Q$ that does not mention $x$ as a statement about $x$. An adjunction is a one-to-one match between two kinds of deduction.
+\vspace{2pt}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=6pt]
+\begin{paperbox}[title={$\exists\dashv p^{*}$: left adjoint}]
+\footnotesize
+\[(\exists x,\,P\,x)\vdash Q\iff x,\ P\,x\vdash Q\]
+$\exists$ stands on the \textbf{left} of $\vdash$. To use it, take the witness and reason with it.\par\smallskip
+Lean: \code{obtain ⟨x, hx⟩ := h}
+\end{paperbox}
+\begin{leanbox}[title={$p^{*}\dashv\forall$: right adjoint}]
+\footnotesize
+\[Q\vdash \forall x,\,P\,x\iff x,\ Q\vdash P\,x\]
+$\forall$ stands on the \textbf{right} of $\vdash$. To prove it, take any $x$.\par\smallskip
+Lean: \code{intro x}
+\end{leanbox}
+\begin{samebox}[title={$(-\wedge P)\dashv(P\to -)$}]
+\footnotesize
+\[R\wedge P\vdash Q\iff R\vdash P\to Q\]
+This is currying. $P\wedge Q$ is $\Sigma$ when the second type does not depend on the first, and $P\to Q$ is $\Pi$ in the same case.
+\end{samebox}
+\end{tcbraster}
+\vspace{2pt}
+\begin{diffbox}[title=A check: left adjoints preserve colimits and right adjoints preserve limits]
+\footnotesize
+$\exists x,\,(P\,x\vee Q\,x)\iff(\exists x,\,P\,x)\vee(\exists x,\,Q\,x)$\qquad $\forall x,\,(P\,x\wedge Q\,x)\iff(\forall x,\,P\,x)\wedge(\forall x,\,Q\,x)$\par\smallskip
+The other two fail. $\exists$ does not distribute over $\wedge$, and $\forall$ does not distribute over $\vee$.
+\end{diffbox}
+\end{frame}
+
+% =================== 8c equivalence ===================
+\begin{frame}{\bgtag\ How syntax and semantics become equivalent}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{headbox}[title=Four steps]
+\scriptsize
+\textbf{1. Soundness.} Every judgment derived by the rules holds under every interpretation in every LCCC.\par\smallskip
+\textbf{2. Term model.} A type theory $T$ builds its own category $C(T)$. Its objects are contexts and its morphisms are substitutions. $C(T)$ is an LCCC, the freest one generated by $T$.\par\smallskip
+\textbf{3. Internal language.} Every LCCC $C$ has a type theory $L(C)$ whose term model is equivalent to $C$.\par\smallskip
+\textbf{4. Together.} $T\mapsto C(T)$ and $C\mapsto L(C)$ are inverse to each other up to equivalence.
+\end{headbox}
+\begin{leanbox}[title=Note on quantum processes]
+\scriptsize Finite-dimensional Hilbert spaces and linear maps form a dagger compact category (Abramsky and Coecke, 2004), the setting of the ZX-calculus. Its tensor product is not a cartesian product, so no map copies an arbitrary state. This is the no-cloning theorem. Lean's type theory uses cartesian products, where every value can be copied.
+\end{leanbox}
+\column{0.42\textwidth}
+\begin{diffbox}[title=Why only up to equivalence]
+\scriptsize Substitution in syntax is strictly associative, $(A[\sigma])[\tau]$ is literally $A[\sigma\circ\tau]$. Pullback is unique only up to isomorphism. Seely (1984) passed over this gap, Hofmann (1994) closed it, and Clairambault and Dybjer (2014) proved a \textbf{biequivalence} between extensional type theories and LCCCs.
+\end{diffbox}
+\begin{samebox}[title=Where Lean stands]
+\scriptsize Lean has no equality reflection, so its kernel's definitional equality differs from the proved equality \code{=}. It also adds universes, an impredicative \code{Prop} and inductive types. Its set-theoretic model (Carneiro, 2019) lives in the category of sets, which is an LCCC. Categories give Lean models, but the equivalence theorem does not cover Lean.
+\end{samebox}
+\end{columns}
+
+\end{frame}
+
+
+\end{document}

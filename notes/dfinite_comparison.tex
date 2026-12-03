@@ -1,0 +1,94 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,landscape,top=0.9cm,bottom=0.8cm,left=1.1cm,right=1.1cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Fira Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.82]
+\usepackage{unicode-math}
+\setmathfont{Latin Modern Math}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{tabularray}
+\usepackage{enumitem}
+\tcbset{boxsep=2pt,top=3pt,bottom=3pt}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\definecolor{paper}{HTML}{1F5FAD}
+\definecolor{paperbg}{HTML}{EAF2FC}
+\definecolor{lean}{HTML}{6A3FA0}
+\definecolor{leanbg}{HTML}{F2ECFA}
+\definecolor{diff}{HTML}{C2410C}
+\definecolor{diffbg}{HTML}{FFF1E6}
+\definecolor{same}{HTML}{15803D}
+\definecolor{samebg}{HTML}{E8F6EC}
+\definecolor{head}{HTML}{334155}
+\definecolor{rule}{HTML}{CBD5E1}
+
+\newcommand{\badge}[2]{\tcbox[on line,colback=#1,colframe=#1,coltext=white,boxsep=1pt,left=4pt,right=4pt,top=1pt,bottom=1pt,arc=6pt,fontupper=\footnotesize\bfseries]{#2}}
+\newcommand{\DIFF}{\badge{diff}{differs}}
+\newcommand{\SAME}{\badge{same}{same}}
+\newcommand{\STRONG}{\badge{same}{Lean is stronger}}
+\newcommand{\COVER}{\badge{same}{covered}}
+\newcommand{\HARM}{\badge{same}{no effect here}}
+
+\begin{document}
+
+{\color{head}\fontsize{20}{24}\selectfont\bfseries Reading a Lean definition against the paper}\par
+\vspace{2pt}
+{\color{head!80}\large The definition of D-finite functions in the Hannay-angle paper, Eq.~(S3) of the supplement}\par
+\vspace{8pt}
+
+\begin{tcbraster}[raster columns=2,raster equal height,raster column skip=10pt]
+\begin{tcolorbox}[colback=paperbg,colframe=paper,title={\bfseries The paper, Eq.~(S3)},fonttitle=\large]
+For a nonempty open \textbf{interval} $J\subset\mathbb R$, $\mathcal A(J)$ is the ring of \textbf{complex-valued real-analytic} functions on $J$. A function $\phi\in\mathcal A(J)$ is D-finite on $J$ if there are $n\ge 0$ and polynomials $p_0,\dots,p_n\in\mathbb C[x]$ with $p_n\neq 0$ such that
+\[\sum_{k=0}^{n} p_k(x)\,\phi^{(k)}(x)=0\quad\text{for all } x\in J .\]
+\end{tcolorbox}
+\begin{tcolorbox}[colback=leanbg,colframe=lean,title={\bfseries The Lean definition in Defs.lean},fonttitle=\large]
+\ttfamily\small
+def DFiniteOn (φ : ℝ → ℝ) (J : Set ℝ) : Prop :=\\
+\hspace*{1em}∃ (n : ℕ) (p : ℕ → ℝ[X]), p n ≠ 0 ∧\\
+\hspace*{2em}∀ x ∈ J, ∑ k ∈ Finset.range (n + 1),\\
+\hspace*{4em}(p k).eval x * iteratedDeriv k φ x = 0\par
+\vspace{6pt}
+\rmfamily\normalsize
+A second definition \texttt{DFiniteOnC} is the same with \texttt{ℂ[X]} in place of \texttt{ℝ[X]}.
+\end{tcolorbox}
+\end{tcbraster}
+
+\vspace{2pt}
+
+\begin{tblr}{
+  width=\linewidth,
+  colspec={Q[c,m,wd=0.6cm] Q[l,m,wd=3.0cm] X[1.1,l,m] X[1.1,l,m] Q[c,m,wd=1.9cm] X[2.6,l,m]},
+  row{1}={bg=head,fg=white,font=\bfseries},
+  hlines={rule},
+  rowsep=2pt,
+  cell{2-6}{5}={bg=diffbg},
+  cell{7-8}{5}={bg=samebg},
+}
+ & Item & Paper & Lean & & Effect on the theorem\\
+1 & Where $\phi$ is defined & only on $J$ & on all of $\mathbb R$: \texttt{φ : ℝ → ℝ} & \DIFF & \HARM\ The theorem uses open sets $J$. A derivative at a point of an open set depends only on values near that point, so the values of $\phi$ outside $J$ never enter.\\
+2 & Values of $\phi$ & complex & real & \DIFF & \HARM\ The theorem is applied to the energy $E(I)$, which is real.\\
+3 & Smoothness of $\phi$ & real-analytic & no condition & \DIFF & \HARM\ In Lean the derivative of a non-differentiable function is $0$ (trap~3). The energy is real-analytic on $(0,I_s)$, so \texttt{iteratedDeriv} gives its true derivatives there.\\
+4 & Coefficients $p_k$ & complex, $\mathbb C[x]$ & real, \texttt{ℝ[X]} & \DIFF & \COVER\ The second definition \texttt{DFiniteOnC} uses complex coefficients. The theorem excludes both, \texttt{¬ DFiniteOn E J ∧ ¬ DFiniteOnC E J}.\\
+5 & The set $J$ & nonempty open interval & any set \texttt{J : Set ℝ} & \DIFF & \STRONG\ The theorem holds for every nonempty open set $J\subset(0,I_s)$. Every open interval is such a set, so the paper's statement is included.\\
+6 & Leading coefficient & $p_n\neq0$ & \texttt{p n ≠ 0} & \SAME & The two agree.\\
+7 & The equation & $\sum_k p_k\,\phi^{(k)}=0$ on $J$ & \texttt{∑ (p k).eval x * iteratedDeriv k φ x = 0} & \SAME & The two agree.\\
+\end{tblr}
+
+\vspace{4pt}
+
+\begin{tcbraster}[raster columns=2,raster column skip=10pt,raster equal height]
+\begin{tcolorbox}[colback=diffbg,colframe=diff,title=\bfseries The method in three steps,fonttitle=\large]
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=0pt]
+\item Split the paper's definition and the Lean definition into the same items and put them side by side.
+\item Mark every item where the two differ.
+\item For each difference, ask whether it makes the Lean theorem stronger, equal or weaker than the paper. Only a weaker theorem is a problem.
+\end{enumerate}
+\end{tcolorbox}
+\begin{tcolorbox}[colback=samebg,colframe=same,title=\bfseries Verdict,fonttitle=\large]
+The two definitions differ in five places. None of the five makes the Lean theorem weaker than the paper. Three have no effect on the energy $E(I)$, one is covered by the second definition, and one makes the Lean theorem stronger.
+\end{tcolorbox}
+\end{tcbraster}
+
+\end{document}

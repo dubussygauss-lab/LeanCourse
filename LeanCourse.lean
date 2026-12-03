@@ -1,0 +1,7 @@
+import LeanCourse.Solutions.E01_Statements
+import LeanCourse.Solutions.E02_FirstTactics
+import LeanCourse.Solutions.E03_Logic
+import LeanCourse.Solutions.E04_Calculus
+import LeanCourse.Solutions.E05_Definitions
+import LeanCourse.Solutions.E06_Hypotheses
+import LeanCourse.Solutions.E08_Capstone
